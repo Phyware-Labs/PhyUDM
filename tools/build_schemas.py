@@ -31,7 +31,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-VERSION = "0.0.5"
+VERSION = "0.0.6"
 SCHEMA_HOST = "https://schemas.phyudm.org"
 BASE_ID = f"{SCHEMA_HOST}/v{VERSION}"
 DRAFT = "https://json-schema.org/draft/2020-12/schema"
@@ -56,6 +56,7 @@ ENUMS: dict[str, list[str]] = {
         "system_startup", "system_shutdown", "system_heartbeat",
         "security_ros_graph_baseline", "security_ros_graph_changed",
         "security_ros_graph_unobservable",
+        "safety_intervention",
         "error", "custom",
     ],
     "SourceType": [
@@ -210,6 +211,8 @@ def enum_schema(name: str) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 OBJECT_REF_REF = "object_ref.schema.json"
+HEX = "^[0-9a-f]+$"
+HEX_SHA256 = "^[0-9a-f]{64}$"
 
 
 def f(desc: str | None = None, **extra: Any) -> dict[str, Any]:
@@ -263,6 +266,121 @@ def obj_open(desc: str | None = None) -> dict[str, Any]:
     if desc:
         out["description"] = desc
     return out
+
+
+# ---------------------------------------------------------------------------
+# Safety interventions (spec/safety-interventions.md).
+# ---------------------------------------------------------------------------
+
+INTERVENTION_PHASES = ["started", "ended", "instant", "summary"]
+INTERVENTION_ACTIONS = [
+    "clamp", "reject", "slow_down", "protective_stop",
+    "fallback_engaged", "handback",
+]
+INTERVENTION_OBSERVATIONS = ["monitor_reported", "inferred_from_topics"]
+MONITOR_KINDS = ["software", "safety_rated"]
+LIMIT_TYPES = ["speed", "zone", "separation", "force", "workspace", "other"]
+
+
+def safety_intervention_schema() -> dict[str, Any]:
+    """One entry of `safety.interventions`: the robot's safety layer changed
+    or refused what a controller asked for."""
+    return {
+        "type": "object",
+        "description": (
+            "The robot's safety layer clamped, rejected or overrode a "
+            "controller's command; see spec/safety-interventions.md."
+        ),
+        "properties": {
+            "intervention_id": s(
+                "Identifier shared by the started and ended events of one episode."
+            ),
+            "phase": {
+                "type": "string",
+                "enum": INTERVENTION_PHASES,
+                "description": (
+                    "started/ended bracket an episode; instant is a one-off; "
+                    "summary stands for episodes not recorded one by one."
+                ),
+            },
+            "action": {"type": "string", "enum": INTERVENTION_ACTIONS},
+            "started_at": dt("When the episode (or summary window) began."),
+            "ended_at": dt("When the episode (or summary window) ended."),
+            "monitor": {
+                "type": "object",
+                "description": "The safety function that intervened.",
+                "properties": {
+                    "monitor_id": s("e.g. 'nav2-collision-monitor'."),
+                    "kind": {"type": "string", "enum": MONITOR_KINDS},
+                    "rating": s("Certified level where one exists, e.g. 'PL d', 'SIL 2'."),
+                    "config_sha256": s(
+                        "SHA-256 of the monitor's configuration in force.",
+                        pattern=HEX_SHA256,
+                    ),
+                },
+                "required": ["monitor_id"],
+                "additionalProperties": True,
+            },
+            "rule": {
+                "type": "object",
+                "description": "The rule or limit that applied.",
+                "properties": {
+                    "rule_id": s("e.g. 'polygon:FootprintApproach'."),
+                    "limit_type": {"type": "string", "enum": LIMIT_TYPES},
+                    "limit_value": f(),
+                    "unit": s("Unit of limit_value, e.g. 'm/s' (Appendix C)."),
+                },
+                "additionalProperties": True,
+            },
+            "proposed": obj_open(
+                "The command the controller asked for (at the most severe point)."
+            ),
+            "applied": obj_open("The command the safety layer let through, if any."),
+            "fallback_controller": s("The controller handed control, for fallback_engaged."),
+            "proposer": {
+                "type": "object",
+                "description": (
+                    "Who proposed the command. Unknown members are omitted, "
+                    "never guessed."
+                ),
+                "properties": {
+                    "node": s("Publishing node, e.g. '/controller_server'."),
+                    "agent_id": s(),
+                    "lease_id": s("Control lease held at the time, where leases are used."),
+                    "code_sha256": s(pattern=HEX_SHA256),
+                    "model_sha256": s(pattern=HEX_SHA256),
+                    "policy_sha256": s(pattern=HEX_SHA256),
+                },
+                "additionalProperties": True,
+            },
+            "observation": {
+                "type": "string",
+                "enum": INTERVENTION_OBSERVATIONS,
+                "description": (
+                    "monitor_reported: the monitor said so itself. "
+                    "inferred_from_topics: the producer compared the "
+                    "monitor's input and output."
+                ),
+            },
+            "commands_affected": i(
+                "Commands changed or refused during the episode or window.",
+                minimum=0,
+            ),
+            "episodes": i("Episodes a summary stands for.", minimum=1),
+        },
+        "required": ["intervention_id", "phase", "action", "monitor", "observation"],
+        "allOf": [
+            {
+                "if": {"properties": {"phase": {"const": "ended"}}, "required": ["phase"]},
+                "then": {"required": ["ended_at"]},
+            },
+            {
+                "if": {"properties": {"phase": {"const": "summary"}}, "required": ["phase"]},
+                "then": {"required": ["started_at", "ended_at", "episodes"]},
+            },
+        ],
+        "additionalProperties": True,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -414,6 +532,10 @@ DOMAINS: list[tuple[int, str, str, dict[str, Any]]] = [
             "proximity": obj_open(),
             "violations": arr(obj_open()),
             "violation_count": i(minimum=0),
+            "interventions": arr(
+                safety_intervention_schema(),
+                "Safety-layer interventions (safety_intervention events).",
+            ),
             "collaborative_operation": obj_open(),
             "speed_limit_mps": f(minimum=0),
             "speed_limit_reason": s(),
@@ -686,10 +808,6 @@ def object_ref_schema() -> dict[str, Any]:
         },
         "additionalProperties": False,
     }
-
-
-HEX = "^[0-9a-f]+$"
-HEX_SHA256 = "^[0-9a-f]{64}$"
 
 
 def provenance_schema_fragment() -> dict[str, Any]:

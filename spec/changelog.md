@@ -8,6 +8,15 @@ spec text), see the root [`CHANGELOG.md`](../CHANGELOG.md).
 
 ### Unreleased
 
+### Version 0.0.6 (December 1, 2026)
+
+**Safety interventions:**
+- **Event type:** `safety.intervention`, with `safety.interventions`
+  entries: the monitor and its configuration hash, the rule and limit, the
+  proposed and applied command, the proposer (node, agent, lease, code,
+  model and policy hashes), how it was observed, and episodes (`started`,
+  `ended`, `instant`, `summary`). See [Safety Interventions](./safety-interventions.md).
+
 **Evidence packages:**
 - **Format:** `udm.evidence-package.v1`, NDJSON with a receiver-signed
   manifest (version 3: RFC 9162 Merkle root, producer keys,

@@ -1,0 +1,5 @@
+purpose: A summary says how many episodes it stands for.
+expected_result: invalid
+schema_path: event.schema.json
+target_field_path: safety.interventions.episodes
+expected_failure_keyword: required

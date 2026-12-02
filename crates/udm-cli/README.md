@@ -68,7 +68,7 @@ Supported schemes at v0.0.3:
 ### Validate a payload
 
 ```bash
-udm validate path/to/event.json --schema-version 0.0.5   # default; 0.0.3 and 0.0.4 also supported
+udm validate path/to/event.json --schema-version 0.0.6   # default; 0.0.3, 0.0.4 and 0.0.5 also supported
 ```
 
 JSON-Lines output by default; `--output pretty` for human consumption.
@@ -92,7 +92,7 @@ udm explain safety/safety_state
 ```json
 {
   "path": "safety/safety_state",
-  "schema_version": "0.0.5",
+  "schema_version": "0.0.6",
   "type": "string",
   "enum": ["normal", "warning", "protective_stop", "emergency_stop", "safety_interlock", "reduced_speed"]
 }

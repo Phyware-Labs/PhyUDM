@@ -187,6 +187,7 @@ Safety-related status and events.
 | `safety_lidar` | object | Safety-rated LiDAR field status |
 | `force_torque` | object | Force/torque contact detection |
 | `violations` | array | Active safety violations/warnings |
+| `interventions` | array | Safety-function interventions on a controller's commands (`safety.intervention` events); see [Safety Interventions](../safety-interventions.md) |
 | `safety_score` | float | Overall safety score (0-100) |
 | `collaborative_operation` | object | Collaborative robot operation per ANSI/RIA R15.06, RIA TR R15.606, ISO/TS 15066 |
 | `collaborative_operation.enabled` | boolean | Collaborative operation capability enabled |
