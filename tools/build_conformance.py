@@ -24,7 +24,7 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CONFORMANCE_DIR = REPO_ROOT / "conformance"
-SCHEMA_VERSION = "0.0.5"
+SCHEMA_VERSION = "0.0.6"
 
 EVENT_SCHEMA = "event.schema.json"
 DOMAIN_SCHEMA_TEMPLATE = "domains/{slug}.schema.json"
@@ -280,6 +280,7 @@ def emit_valid_minimal() -> int:
         "system_heartbeat",
         "security_ros_graph_baseline", "security_ros_graph_changed",
         "security_ros_graph_unobservable",
+        "safety_intervention",
     ]
     for et in event_types:
         count += 1
@@ -695,6 +696,120 @@ def emit_invalid_ros_graph() -> int:
                                              "after": {"gid": "02" * 16}}]}),
                   "An endpoint names its node.",
                   "ros_graph.changes.after.node", "required"))
+    for name, payload, purpose, target, keyword in cases:
+        _write_pair(folder, name, payload, {
+            "purpose": purpose,
+            "expected_result": "invalid",
+            "schema_path": EVENT_SCHEMA,
+            "target_field_path": target,
+            "expected_failure_keyword": keyword,
+        })
+    return len(cases)
+
+
+# Safety interventions (spec/safety-interventions.md).
+COLLISION_MONITOR: dict[str, Any] = {
+    "monitor_id": "nav2-collision-monitor",
+    "kind": "software",
+    "config_sha256": "c0" * 32,
+}
+
+
+def _intervention_event(n: int, **entry: Any) -> dict[str, Any]:
+    out = _bump_event_id(BASE_ENVELOPE, n)
+    out["event_type"] = "safety_intervention"
+    out["safety"] = {"interventions": [entry]}
+    return out
+
+
+def emit_valid_safety_interventions() -> int:
+    folder = CONFORMANCE_DIR / "valid"
+    clamp = {
+        "intervention_id": "int-7f3a",
+        "action": "clamp",
+        "monitor": COLLISION_MONITOR,
+        "rule": {"rule_id": "polygon:FootprintApproach", "limit_type": "speed",
+                 "limit_value": 0.2, "unit": "m/s"},
+        "proposed": {"linear_mps": 0.6, "angular_rps": 0.0},
+        "applied": {"linear_mps": 0.2, "angular_rps": 0.0},
+        "proposer": {"node": "/controller_server", "agent_id": "nav2",
+                     "model_sha256": "4d" * 32},
+        "observation": "monitor_reported",
+    }
+    cases = [
+        ("safety-intervention-started", {
+            **_intervention_event(430, **clamp, phase="started",
+                                  started_at="2026-06-07T19:32:00.120Z"),
+            "provenance": deepcopy(ES256_PROVENANCE),
+        }, "A collision monitor starts slowing the planner's commands."),
+        ("safety-intervention-ended", _intervention_event(
+            431, **clamp, phase="ended", started_at="2026-06-07T19:32:00.120Z",
+            ended_at="2026-06-07T19:32:02.870Z", commands_affected=55,
+        ), "The episode ends; commands_affected counts what was changed."),
+        ("safety-intervention-inferred-reject", _intervention_event(
+            432, intervention_id="int-7f3b", phase="instant", action="reject",
+            monitor={"monitor_id": "collision_monitor"},
+            proposed={"linear_mps": 0.3}, applied={"linear_mps": 0.0},
+            observation="inferred_from_topics",
+        ), "Inferred by comparing the monitor's input and output topics."),
+        ("safety-intervention-summary", _intervention_event(
+            433, intervention_id="int-summary-0001", phase="summary",
+            action="protective_stop",
+            monitor={"monitor_id": "safety-plc", "kind": "safety_rated",
+                     "rating": "PL d"},
+            started_at="2026-06-07T19:40:00Z", ended_at="2026-06-07T19:41:00Z",
+            episodes=140, commands_affected=900, observation="monitor_reported",
+        ), "Episodes over the rate cap, recorded as one summary."),
+    ]
+    for name, payload, purpose in cases:
+        _write_pair(folder, name, payload, {
+            "purpose": purpose,
+            "expected_result": "valid",
+            "schema_path": EVENT_SCHEMA,
+        })
+    return len(cases)
+
+
+def emit_invalid_safety_interventions() -> int:
+    folder = CONFORMANCE_DIR / "invalid"
+    base = {
+        "intervention_id": "int-1",
+        "phase": "instant",
+        "action": "reject",
+        "monitor": {"monitor_id": "collision_monitor"},
+        "observation": "monitor_reported",
+    }
+
+    def case(n: int, **changes: Any) -> dict[str, Any]:
+        entry = {**base, **changes}
+        return _intervention_event(n, **{k: v for k, v in entry.items() if v is not None})
+
+    cases = [
+        ("safety-intervention-unknown-action", case(630, action="ignore"),
+         "Actions come from a fixed list.",
+         "safety.interventions.action", "enum"),
+        ("safety-intervention-missing-monitor", case(631, monitor=None),
+         "Every intervention names its monitor.",
+         "safety.interventions.monitor", "required"),
+        ("safety-intervention-monitor-without-id", case(632, monitor={"kind": "software"}),
+         "A monitor has an id.",
+         "safety.interventions.monitor.monitor_id", "required"),
+        ("safety-intervention-ended-without-time", case(633, phase="ended"),
+         "An ended episode says when it ended.",
+         "safety.interventions.ended_at", "required"),
+        ("safety-intervention-summary-without-episodes",
+         case(634, phase="summary", started_at="2026-06-07T19:40:00Z",
+              ended_at="2026-06-07T19:41:00Z"),
+         "A summary says how many episodes it stands for.",
+         "safety.interventions.episodes", "required"),
+        ("safety-intervention-bad-observation", case(635, observation="guessed"),
+         "Observation is monitor_reported or inferred_from_topics.",
+         "safety.interventions.observation", "enum"),
+        ("safety-intervention-bad-model-hash",
+         case(636, proposer={"model_sha256": "sha256:4d4d"}),
+         "Hashes are 64 lowercase hex characters, without a prefix.",
+         "safety.interventions.proposer.model_sha256", "pattern"),
+    ]
     for name, payload, purpose, target, keyword in cases:
         _write_pair(folder, name, payload, {
             "purpose": purpose,
@@ -1165,10 +1280,12 @@ def main() -> None:
         "valid_extensions": emit_valid_extensions(),
         "valid_provenance": emit_valid_provenance(),
         "valid_ros_graph": emit_valid_ros_graph(),
+        "valid_safety_interventions": emit_valid_safety_interventions(),
         "invalid_envelope": emit_invalid_envelope(),
         "invalid_domain": emit_invalid_domain(),
         "invalid_provenance": emit_invalid_provenance(),
         "invalid_ros_graph": emit_invalid_ros_graph(),
+        "invalid_safety_interventions": emit_invalid_safety_interventions(),
         "edge": emit_edge(),
         "legacy": emit_legacy(),
     }

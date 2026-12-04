@@ -9,6 +9,33 @@ once it reaches `v0.1.0`.
 
 ## [Unreleased]
 
+## [0.0.6] — 2026-12-01
+
+### Added — safety interventions
+
+- **`spec/safety-interventions.md`** (also in `spec/udm-spec.md`): the
+  `safety_intervention` event type and `safety.interventions` entries,
+  recording when a robot's safety function clamped, refused or overrode a
+  controller's command: the monitor (`monitor_id`, `kind`, `rating`,
+  `config_sha256`), the rule and limit, the proposed and applied command,
+  the proposer (`node`, `agent_id`, `lease_id`, `code_sha256`,
+  `model_sha256`, `policy_sha256`), `observation` (`monitor_reported` or
+  `inferred_from_topics`), and episodes (`started`, `ended`, `instant`,
+  `summary`) so producers do not sign one event per command.
+- **Schema v0.0.6** (`schemas/v0.0.6/`): the event type and the optional
+  `safety.interventions` array. `ended` entries require `ended_at`;
+  `summary` entries require `started_at`, `ended_at` and `episodes`.
+  v0.0.3 to v0.0.5 are unchanged.
+- **Fixtures:** 4 valid and 7 invalid intervention fixtures, plus a valid
+  `safety_intervention` envelope. The conformance suite, `make validate`,
+  the `udm` CLI default and `udm-mcp` move to 0.0.6; the CLI still embeds
+  0.0.3 to 0.0.5.
+
+### Changed
+
+- The Rust crates move from 0.0.5 to 0.0.6, so `udm --version` matches the
+  schema the CLI defaults to.
+
 ### Added — open verifier and evidence packages
 
 - **`spec/evidence-package.md`** (also in `spec/udm-spec.md`): the

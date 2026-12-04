@@ -1,0 +1,5 @@
+purpose: "Hashes are 64 lowercase hex characters, without a prefix."
+expected_result: invalid
+schema_path: event.schema.json
+target_field_path: safety.interventions.proposer.model_sha256
+expected_failure_keyword: pattern

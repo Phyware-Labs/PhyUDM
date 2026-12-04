@@ -1,0 +1,5 @@
+purpose: An ended episode says when it ended.
+expected_result: invalid
+schema_path: event.schema.json
+target_field_path: safety.interventions.ended_at
+expected_failure_keyword: required

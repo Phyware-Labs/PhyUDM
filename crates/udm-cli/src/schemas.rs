@@ -12,10 +12,10 @@ use serde_json::Value;
 use crate::{CliError, CliResult};
 
 /// Default schema version when none is specified on the command line.
-pub const DEFAULT_VERSION: &str = "0.0.5";
+pub const DEFAULT_VERSION: &str = "0.0.6";
 
 /// All schema versions the CLI knows about.
-pub const KNOWN_VERSIONS: &[&str] = &["0.0.3", "0.0.4", "0.0.5"];
+pub const KNOWN_VERSIONS: &[&str] = &["0.0.3", "0.0.4", "0.0.5", "0.0.6"];
 
 /// Comma-separated list of [`KNOWN_VERSIONS`] (used in error messages).
 pub fn supported_versions_csv() -> String {
@@ -93,6 +93,7 @@ macro_rules! embed_version {
 const V003: Embedded = embed_version!("0.0.3", "v0.0.3");
 const V004: Embedded = embed_version!("0.0.4", "v0.0.4");
 const V005: Embedded = embed_version!("0.0.5", "v0.0.5");
+const V006: Embedded = embed_version!("0.0.6", "v0.0.6");
 
 /// Bundle of every artifact for one schema version, materialised as
 /// `serde_json::Value` for further processing.
@@ -157,6 +158,7 @@ pub fn load_version(version: &str) -> CliResult<SchemaBundle> {
         "0.0.3" => Ok(load(&V003)),
         "0.0.4" => Ok(load(&V004)),
         "0.0.5" => Ok(load(&V005)),
+        "0.0.6" => Ok(load(&V006)),
         other => Err(CliError::UnknownSchemaVersion(other.to_owned())),
     }
 }
@@ -213,7 +215,24 @@ mod tests {
         let v005 = load_version("0.0.5").unwrap();
         assert!(v005.event["properties"]["ros_graph"].is_object());
         assert!(bundle.event["properties"].get("ros_graph").is_none());
-        assert_eq!(DEFAULT_VERSION, "0.0.5");
+    }
+
+    #[test]
+    fn v006_adds_safety_interventions() {
+        let bundle = load_version("0.0.6").unwrap();
+        assert_eq!(bundle.version, "0.0.6");
+        let safety = bundle.artifact("safety").unwrap();
+        assert!(safety["properties"]["interventions"]["items"]["properties"]["action"].is_object());
+        let event_types = &bundle.envelope["properties"]["event_type"]["enum"];
+        assert!(event_types
+            .as_array()
+            .unwrap()
+            .contains(&"safety_intervention".into()));
+        // v0.0.5 stays as published.
+        let v005 = load_version("0.0.5").unwrap();
+        let v005_safety = v005.artifact("safety").unwrap();
+        assert!(v005_safety["properties"].get("interventions").is_none());
+        assert_eq!(DEFAULT_VERSION, "0.0.6");
     }
 
     #[test]

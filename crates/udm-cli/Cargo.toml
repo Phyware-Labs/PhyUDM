@@ -16,10 +16,10 @@ name = "udm"
 path = "src/main.rs"
 
 [dependencies]
-udm-eventstore = { path = "../udm-eventstore", version = "0.0.5" }
-udm-eventstore-memory = { path = "../udm-eventstore-memory", version = "0.0.5" }
-udm-eventstore-phycloud = { path = "../udm-eventstore-phycloud", version = "0.0.5" }
-udm-verify = { path = "../udm-verify", version = "0.0.5" }
+udm-eventstore = { path = "../udm-eventstore", version = "0.0.6" }
+udm-eventstore-memory = { path = "../udm-eventstore-memory", version = "0.0.6" }
+udm-eventstore-phycloud = { path = "../udm-eventstore-phycloud", version = "0.0.6" }
+udm-verify = { path = "../udm-verify", version = "0.0.6" }
 
 boon = { workspace = true }
 chrono = { workspace = true }

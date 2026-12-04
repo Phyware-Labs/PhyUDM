@@ -1,0 +1,5 @@
+purpose: A monitor has an id.
+expected_result: invalid
+schema_path: event.schema.json
+target_field_path: safety.interventions.monitor.monitor_id
+expected_failure_keyword: required

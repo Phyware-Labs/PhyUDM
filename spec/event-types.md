@@ -15,6 +15,7 @@
 | `safety.force_limit_exceeded` | Force/power limit exceeded during contact |
 | `safety.separation_violated` | Minimum protective separation distance violated |
 | `safety.config_checksum_mismatch` | Safety configuration checksum verification failed |
+| `safety.intervention` | A safety function clamped, refused or overrode a controller's command; see [Safety Interventions](./safety-interventions.md) |
 | `task.started` | Task execution began |
 | `task.completed` | Task execution completed |
 | `task.failed` | Task execution failed |

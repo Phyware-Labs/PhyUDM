@@ -1,0 +1,295 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.phyudm.org/v0.0.6/domains/08-safety.schema.json",
+  "title": "Safety Domain",
+  "description": "Safety state, e-stop, zones, violations, collaborative ops.",
+  "type": "object",
+  "properties": {
+    "safety_state": {
+      "type": "string",
+      "enum": [
+        "normal",
+        "warning",
+        "protective_stop",
+        "emergency_stop",
+        "safety_interlock",
+        "reduced_speed"
+      ]
+    },
+    "is_safe": {
+      "type": "boolean"
+    },
+    "e_stop": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "protective_stop_active": {
+      "type": "boolean"
+    },
+    "protective_stop_reason": {
+      "type": "string"
+    },
+    "zones": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    },
+    "current_zone_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "proximity": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "violations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    },
+    "violation_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "interventions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "description": "The robot's safety layer clamped, rejected or overrode a controller's command; see spec/safety-interventions.md.",
+        "properties": {
+          "intervention_id": {
+            "type": "string",
+            "description": "Identifier shared by the started and ended events of one episode."
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "started",
+              "ended",
+              "instant",
+              "summary"
+            ],
+            "description": "started/ended bracket an episode; instant is a one-off; summary stands for episodes not recorded one by one."
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "clamp",
+              "reject",
+              "slow_down",
+              "protective_stop",
+              "fallback_engaged",
+              "handback"
+            ]
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the episode (or summary window) began."
+          },
+          "ended_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the episode (or summary window) ended."
+          },
+          "monitor": {
+            "type": "object",
+            "description": "The safety function that intervened.",
+            "properties": {
+              "monitor_id": {
+                "type": "string",
+                "description": "e.g. 'nav2-collision-monitor'."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "software",
+                  "safety_rated"
+                ]
+              },
+              "rating": {
+                "type": "string",
+                "description": "Certified level where one exists, e.g. 'PL d', 'SIL 2'."
+              },
+              "config_sha256": {
+                "type": "string",
+                "description": "SHA-256 of the monitor's configuration in force.",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            },
+            "required": [
+              "monitor_id"
+            ],
+            "additionalProperties": true
+          },
+          "rule": {
+            "type": "object",
+            "description": "The rule or limit that applied.",
+            "properties": {
+              "rule_id": {
+                "type": "string",
+                "description": "e.g. 'polygon:FootprintApproach'."
+              },
+              "limit_type": {
+                "type": "string",
+                "enum": [
+                  "speed",
+                  "zone",
+                  "separation",
+                  "force",
+                  "workspace",
+                  "other"
+                ]
+              },
+              "limit_value": {
+                "type": "number"
+              },
+              "unit": {
+                "type": "string",
+                "description": "Unit of limit_value, e.g. 'm/s' (Appendix C)."
+              }
+            },
+            "additionalProperties": true
+          },
+          "proposed": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The command the controller asked for (at the most severe point)."
+          },
+          "applied": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The command the safety layer let through, if any."
+          },
+          "fallback_controller": {
+            "type": "string",
+            "description": "The controller handed control, for fallback_engaged."
+          },
+          "proposer": {
+            "type": "object",
+            "description": "Who proposed the command. Unknown members are omitted, never guessed.",
+            "properties": {
+              "node": {
+                "type": "string",
+                "description": "Publishing node, e.g. '/controller_server'."
+              },
+              "agent_id": {
+                "type": "string"
+              },
+              "lease_id": {
+                "type": "string",
+                "description": "Control lease held at the time, where leases are used."
+              },
+              "code_sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "model_sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "policy_sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            },
+            "additionalProperties": true
+          },
+          "observation": {
+            "type": "string",
+            "enum": [
+              "monitor_reported",
+              "inferred_from_topics"
+            ],
+            "description": "monitor_reported: the monitor said so itself. inferred_from_topics: the producer compared the monitor's input and output."
+          },
+          "commands_affected": {
+            "type": "integer",
+            "description": "Commands changed or refused during the episode or window.",
+            "minimum": 0
+          },
+          "episodes": {
+            "type": "integer",
+            "description": "Episodes a summary stands for.",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "intervention_id",
+          "phase",
+          "action",
+          "monitor",
+          "observation"
+        ],
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "phase": {
+                  "const": "ended"
+                }
+              },
+              "required": [
+                "phase"
+              ]
+            },
+            "then": {
+              "required": [
+                "ended_at"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "phase": {
+                  "const": "summary"
+                }
+              },
+              "required": [
+                "phase"
+              ]
+            },
+            "then": {
+              "required": [
+                "started_at",
+                "ended_at",
+                "episodes"
+              ]
+            }
+          }
+        ],
+        "additionalProperties": true
+      },
+      "description": "Safety-layer interventions (safety_intervention events)."
+    },
+    "collaborative_operation": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "speed_limit_mps": {
+      "type": "number",
+      "minimum": 0
+    },
+    "speed_limit_reason": {
+      "type": "string"
+    },
+    "safety_system_ok": {
+      "type": "boolean"
+    },
+    "safety_plc_status": {
+      "type": "string"
+    },
+    "last_safety_check": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "additionalProperties": true
+}
