@@ -1,0 +1,5 @@
+purpose: A granted lease says when it expires.
+expected_result: invalid
+schema_path: event.schema.json
+target_field_path: control.expires_at
+expected_failure_keyword: required

@@ -421,3 +421,67 @@ fn conformance_vectors_are_current() {
         "conformance/vectors/evidence-package.json is out of date: run UPDATE_VECTORS=1 cargo test -p udm-verify --test package"
     );
 }
+
+#[test]
+fn control_lease_steps_form_a_timeline() {
+    let (device, device_pem, device_id) = key(0x11);
+    let mut received = received_events(&device, &device_id);
+    // Events 2 and 3 become lease steps: a grant, then a refusal.
+    for (i, control) in [
+        (
+            1,
+            json!({"kind": "granted", "lease_id": "lease-0001",
+                   "agent": {"agent_id": "route-planner"},
+                   "expires_at": "2026-11-17T09:00:12Z"}),
+        ),
+        (
+            2,
+            json!({"kind": "denied", "agent": {"agent_id": "fleet-optimizer"},
+                   "reason": "agent not in the approved set"}),
+        ),
+    ] {
+        let e = &mut received[i];
+        e["event_type"] = "security_control_lease".into();
+        e["control"] = control;
+        e["provenance"].as_object_mut().unwrap().remove("signature");
+        let sig = sign(&device, &signing_payload(e));
+        e["provenance"]["signature"] = sig.into();
+    }
+    let built = build(&received, &device_pem, &device_id, &CLAIMS);
+    let report = verify(&ndjson(&built.manifest, &built.records), true);
+    assert_eq!(report.verdict, Verdict::Verified, "{:#?}", report.problems);
+    let steps: Vec<_> = report
+        .events
+        .control
+        .iter()
+        .map(|s| {
+            (
+                s.kind.as_deref(),
+                s.agent_id.as_deref(),
+                s.lease_id.as_deref(),
+                s.rechecked_signature,
+            )
+        })
+        .collect();
+    assert_eq!(
+        steps,
+        vec![
+            (
+                Some("granted"),
+                Some("route-planner"),
+                Some("lease-0001"),
+                Some("verified")
+            ),
+            (
+                Some("denied"),
+                Some("fleet-optimizer"),
+                None,
+                Some("verified")
+            ),
+        ]
+    );
+    assert_eq!(
+        report.events.control[1].reason.as_deref(),
+        Some("agent not in the approved set")
+    );
+}

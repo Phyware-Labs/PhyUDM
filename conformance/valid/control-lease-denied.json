@@ -1,0 +1,19 @@
+{
+  "udm_version": "0.0.7",
+  "event_id": "01940000-0000-7000-8000-000000000841",
+  "event_type": "security_control_lease",
+  "source_id": "amr-001",
+  "source_type": "amr",
+  "captured_at": "2026-06-07T19:00:00Z",
+  "control": {
+    "kind": "denied",
+    "severity": "high",
+    "agent": {
+      "agent_id": "fleet-optimizer",
+      "key_id": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "node": "/red_agent"
+    },
+    "reason": "agent not in the approved set",
+    "policy_id": "tb4-lab-1"
+  }
+}

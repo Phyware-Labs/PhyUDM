@@ -240,6 +240,67 @@ pub struct EventsReport {
     pub sequence: BTreeMap<&'static str, usize>,
     /// Sequence gaps still open at the end of the package, by source.
     pub open_gaps: BTreeMap<String, Vec<Gap>>,
+    /// Control-lease steps (`security_control_lease` events), in package
+    /// order: who was granted, denied or lost control of the robot.
+    pub control: Vec<ControlStep>,
+}
+
+/// One `security_control_lease` event, as the timeline of who held control.
+#[derive(Debug, Clone, Serialize)]
+pub struct ControlStep {
+    /// Line of the record in the package.
+    pub line: usize,
+    /// The event.
+    pub event_id: Option<String>,
+    /// The robot (or other source) the lease is for.
+    pub source_id: Option<String>,
+    /// When the producer captured the step.
+    pub captured_at: Option<String>,
+    /// `control.kind`: `granted`, `denied`, `handover`, ...
+    pub kind: Option<String>,
+    /// `control.agent.agent_id`.
+    pub agent_id: Option<String>,
+    /// `control.lease_id`.
+    pub lease_id: Option<String>,
+    /// `control.expires_at`.
+    pub expires_at: Option<String>,
+    /// `control.reason`.
+    pub reason: Option<String>,
+    /// The receiver's signature verdict for the event, from the manifest.
+    pub receiver_signature: Option<String>,
+    /// The re-checked signature outcome, when the event was kept as received.
+    pub rechecked_signature: Option<&'static str>,
+}
+
+/// Whether `event` is a control-lease step (schema or spec spelling).
+fn is_control_step(event: &Value) -> bool {
+    matches!(
+        event.get("event_type").and_then(Value::as_str),
+        Some("security_control_lease" | "security.control_lease")
+    )
+}
+
+fn control_step(event: &Value, line: usize, receiver_signature: Option<String>) -> ControlStep {
+    let text = |v: Option<&Value>| v.and_then(Value::as_str).map(str::to_string);
+    let control = event.get("control");
+    let field = |name: &str| text(control.and_then(|c| c.get(name)));
+    ControlStep {
+        line,
+        event_id: text(event.get("event_id")),
+        source_id: text(event.get("source_id")),
+        captured_at: text(event.get("captured_at")),
+        kind: field("kind"),
+        agent_id: text(
+            control
+                .and_then(|c| c.get("agent"))
+                .and_then(|a| a.get("agent_id")),
+        ),
+        lease_id: field("lease_id"),
+        expires_at: field("expires_at"),
+        reason: field("reason"),
+        receiver_signature,
+        rechecked_signature: None,
+    }
 }
 
 /// Result of [`verify_package`].
@@ -684,6 +745,14 @@ fn check_records(
 
         // The producer's signature, on the event as received.
         let claimed = entry.and_then(|e| s(e, "signature_status"));
+        let control_index = if is_control_step(event) {
+            report
+                .control
+                .push(control_step(event, line, claimed.clone()));
+            Some(report.control.len() - 1)
+        } else {
+            None
+        };
         let Some(received) = r.get("received") else {
             // An event the receiver recorded as unsigned has no signature
             // to re-check; any other needs its as-received copy.
@@ -718,6 +787,9 @@ fn check_records(
             }
         }
         let check = verifier.check_event(received);
+        if let Some(step) = control_index.and_then(|i| report.control.get_mut(i)) {
+            step.rechecked_signature = Some(check.status.as_str());
+        }
         report.signatures_rechecked += 1;
         *report.signatures.entry(check.status.as_str()).or_default() += 1;
         if let Some(claimed) = claimed {

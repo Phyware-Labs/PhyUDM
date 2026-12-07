@@ -24,7 +24,7 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CONFORMANCE_DIR = REPO_ROOT / "conformance"
-SCHEMA_VERSION = "0.0.6"
+SCHEMA_VERSION = "0.0.7"
 
 EVENT_SCHEMA = "event.schema.json"
 DOMAIN_SCHEMA_TEMPLATE = "domains/{slug}.schema.json"
@@ -281,6 +281,7 @@ def emit_valid_minimal() -> int:
         "security_ros_graph_baseline", "security_ros_graph_changed",
         "security_ros_graph_unobservable",
         "safety_intervention",
+        "security_control_lease",
     ]
     for et in event_types:
         count += 1
@@ -696,6 +697,112 @@ def emit_invalid_ros_graph() -> int:
                                              "after": {"gid": "02" * 16}}]}),
                   "An endpoint names its node.",
                   "ros_graph.changes.after.node", "required"))
+    for name, payload, purpose, target, keyword in cases:
+        _write_pair(folder, name, payload, {
+            "purpose": purpose,
+            "expected_result": "invalid",
+            "schema_path": EVENT_SCHEMA,
+            "target_field_path": target,
+            "expected_failure_keyword": keyword,
+        })
+    return len(cases)
+
+
+# Control leases (spec/control-leases.md).
+GREEN_AGENT: dict[str, Any] = {
+    "agent_id": "route-planner",
+    "key_id": "a1" * 32,
+    "node": "/green_agent",
+    "code_sha256": "b2" * 32,
+    "model_sha256": "c3" * 32,
+    "measured": False,
+}
+RED_AGENT: dict[str, Any] = {
+    "agent_id": "fleet-optimizer",
+    "key_id": "d4" * 32,
+    "node": "/red_agent",
+}
+OPERATOR: dict[str, Any] = {"agent_id": "operator", "node": "/teleop_twist_joy_node"}
+LEASE_SCOPE: dict[str, Any] = {
+    "topics": ["/cmd_vel"],
+    "max_speed_mps": 0.25,
+    "max_yaw_rate_rps": 0.8,
+    "duration_s": 10,
+}
+
+
+def _control_event(n: int, control: dict[str, Any]) -> dict[str, Any]:
+    out = _bump_event_id(BASE_ENVELOPE, n)
+    out["event_type"] = "security_control_lease"
+    out["control"] = control
+    return out
+
+
+def emit_valid_control_leases() -> int:
+    folder = CONFORMANCE_DIR / "valid"
+    cases = [
+        ("control-lease-granted", {
+            **_control_event(840, {
+                "kind": "granted", "severity": "info", "lease_id": "lease-0001",
+                "agent": GREEN_AGENT, "scope": LEASE_SCOPE,
+                "issued_at": "2026-12-06T18:00:00Z", "expires_at": "2026-12-06T18:00:10Z",
+                "policy_id": "tb4-lab-1", "policy_sha256": "e5" * 32,
+            }),
+            "provenance": deepcopy(ES256_PROVENANCE),
+        }, "An approved agent is granted a 10 s lease on the drive commands."),
+        ("control-lease-denied", _control_event(841, {
+            "kind": "denied", "severity": "high", "agent": RED_AGENT,
+            "reason": "agent not in the approved set", "policy_id": "tb4-lab-1",
+        }), "An agent nobody approved asks for control and is refused."),
+        ("control-lease-handover", _control_event(842, {
+            "kind": "handover", "severity": "medium", "lease_id": "lease-0002",
+            "agent": OPERATOR, "previous_holder": GREEN_AGENT, "operator_override": True,
+            "expires_at": "2026-12-06T18:01:10Z",
+        }), "A human operator takes control from the agent holding the lease."),
+        ("control-lease-expired", _control_event(843, {
+            "kind": "expired", "severity": "low", "lease_id": "lease-0001",
+            "agent": GREEN_AGENT, "reason": "not renewed",
+        }), "A lease lapses because its holder stopped renewing it."),
+        ("control-command-rejected", _control_event(844, {
+            "kind": "command_rejected", "severity": "high", "agent": RED_AGENT,
+            "reason": "no valid lease", "command": {"topic": "/cmd_vel", "node": "/red_agent"},
+        }), "An enforcement point refuses a drive command sent without a lease."),
+    ]
+    for name, payload, purpose in cases:
+        _write_pair(folder, name, payload, {
+            "purpose": purpose,
+            "expected_result": "valid",
+            "schema_path": EVENT_SCHEMA,
+        })
+    return len(cases)
+
+
+def emit_invalid_control_leases() -> int:
+    folder = CONFORMANCE_DIR / "invalid"
+    cases = [
+        ("control-lease-unknown-kind",
+         _control_event(860, {"kind": "borrowed", "agent": GREEN_AGENT}),
+         "Control kinds come from a fixed list.", "control.kind", "enum"),
+        ("control-lease-granted-without-expiry",
+         _control_event(861, {"kind": "granted", "lease_id": "lease-0001", "agent": GREEN_AGENT}),
+         "A granted lease says when it expires.", "control.expires_at", "required"),
+        ("control-lease-denied-without-reason",
+         _control_event(862, {"kind": "denied", "agent": RED_AGENT}),
+         "A refusal says why.", "control.reason", "required"),
+        ("control-lease-agent-without-id",
+         _control_event(863, {"kind": "requested", "agent": {"node": "/red_agent"}}),
+         "An agent is named by its agent_id.", "control.agent.agent_id", "required"),
+        ("control-lease-bad-key-id",
+         _control_event(864, {"kind": "requested", "agent": {**RED_AGENT, "key_id": "not-hex"}}),
+         "key_id is the lowercase hex SHA-256 of the agent's public key.",
+         "control.agent.key_id", "pattern"),
+        ("control-lease-negative-speed",
+         _control_event(865, {
+             "kind": "granted", "lease_id": "lease-0003", "agent": GREEN_AGENT,
+             "expires_at": "2026-12-06T18:00:10Z", "scope": {"max_speed_mps": -0.1},
+         }),
+         "Scope limits are not negative.", "control.scope.max_speed_mps", "minimum"),
+    ]
     for name, payload, purpose, target, keyword in cases:
         _write_pair(folder, name, payload, {
             "purpose": purpose,
@@ -1281,11 +1388,13 @@ def main() -> None:
         "valid_provenance": emit_valid_provenance(),
         "valid_ros_graph": emit_valid_ros_graph(),
         "valid_safety_interventions": emit_valid_safety_interventions(),
+        "valid_control_leases": emit_valid_control_leases(),
         "invalid_envelope": emit_invalid_envelope(),
         "invalid_domain": emit_invalid_domain(),
         "invalid_provenance": emit_invalid_provenance(),
         "invalid_ros_graph": emit_invalid_ros_graph(),
         "invalid_safety_interventions": emit_invalid_safety_interventions(),
+        "invalid_control_leases": emit_invalid_control_leases(),
         "edge": emit_edge(),
         "legacy": emit_legacy(),
     }

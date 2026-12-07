@@ -12,10 +12,10 @@ use serde_json::Value;
 use crate::{CliError, CliResult};
 
 /// Default schema version when none is specified on the command line.
-pub const DEFAULT_VERSION: &str = "0.0.6";
+pub const DEFAULT_VERSION: &str = "0.0.7";
 
 /// All schema versions the CLI knows about.
-pub const KNOWN_VERSIONS: &[&str] = &["0.0.3", "0.0.4", "0.0.5", "0.0.6"];
+pub const KNOWN_VERSIONS: &[&str] = &["0.0.3", "0.0.4", "0.0.5", "0.0.6", "0.0.7"];
 
 /// Comma-separated list of [`KNOWN_VERSIONS`] (used in error messages).
 pub fn supported_versions_csv() -> String {
@@ -94,6 +94,7 @@ const V003: Embedded = embed_version!("0.0.3", "v0.0.3");
 const V004: Embedded = embed_version!("0.0.4", "v0.0.4");
 const V005: Embedded = embed_version!("0.0.5", "v0.0.5");
 const V006: Embedded = embed_version!("0.0.6", "v0.0.6");
+const V007: Embedded = embed_version!("0.0.7", "v0.0.7");
 
 /// Bundle of every artifact for one schema version, materialised as
 /// `serde_json::Value` for further processing.
@@ -159,6 +160,7 @@ pub fn load_version(version: &str) -> CliResult<SchemaBundle> {
         "0.0.4" => Ok(load(&V004)),
         "0.0.5" => Ok(load(&V005)),
         "0.0.6" => Ok(load(&V006)),
+        "0.0.7" => Ok(load(&V007)),
         other => Err(CliError::UnknownSchemaVersion(other.to_owned())),
     }
 }
@@ -232,7 +234,26 @@ mod tests {
         let v005 = load_version("0.0.5").unwrap();
         let v005_safety = v005.artifact("safety").unwrap();
         assert!(v005_safety["properties"].get("interventions").is_none());
-        assert_eq!(DEFAULT_VERSION, "0.0.6");
+    }
+
+    #[test]
+    fn v007_adds_control_leases() {
+        let bundle = load_version("0.0.7").unwrap();
+        assert_eq!(bundle.version, "0.0.7");
+        let control = &bundle.event["properties"]["control"];
+        assert!(control["properties"]["kind"]["enum"]
+            .as_array()
+            .unwrap()
+            .contains(&"granted".into()));
+        let event_types = &bundle.envelope["properties"]["event_type"]["enum"];
+        assert!(event_types
+            .as_array()
+            .unwrap()
+            .contains(&"security_control_lease".into()));
+        // v0.0.6 stays as published.
+        let v006 = load_version("0.0.6").unwrap();
+        assert!(v006.event["properties"].get("control").is_none());
+        assert_eq!(DEFAULT_VERSION, "0.0.7");
     }
 
     #[test]
