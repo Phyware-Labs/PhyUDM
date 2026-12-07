@@ -31,7 +31,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-VERSION = "0.0.6"
+VERSION = "0.0.7"
 SCHEMA_HOST = "https://schemas.phyudm.org"
 BASE_ID = f"{SCHEMA_HOST}/v{VERSION}"
 DRAFT = "https://json-schema.org/draft/2020-12/schema"
@@ -57,6 +57,7 @@ ENUMS: dict[str, list[str]] = {
         "security_ros_graph_baseline", "security_ros_graph_changed",
         "security_ros_graph_unobservable",
         "safety_intervention",
+        "security_control_lease",
         "error", "custom",
     ],
     "SourceType": [
@@ -997,6 +998,108 @@ def ros_graph_schema_fragment() -> dict[str, Any]:
     }
 
 
+CONTROL_KINDS = [
+    "requested", "granted", "renewed", "released", "expired",
+    "revoked", "denied", "handover", "command_rejected",
+]
+
+
+def control_agent() -> dict[str, Any]:
+    return {
+        "type": "object",
+        "description": "The agent asking for, holding or losing control of the robot.",
+        "properties": {
+            "agent_id": s("Stable identifier of the agent, e.g. 'route-planner'."),
+            "key_id": s(
+                "SHA-256 of the agent's DER public key (its lease identity).",
+                pattern=HEX_SHA256,
+            ),
+            "node": s("ROS 2 node the agent drives through, e.g. '/green_agent'."),
+            "code_sha256": s("Digest of the agent's code.", pattern=HEX_SHA256),
+            "model_sha256": s("Digest of the model weights it runs.", pattern=HEX_SHA256),
+            "policy_sha256": s("Digest of its policy or prompt configuration.", pattern=HEX_SHA256),
+            "measured": b(
+                "True when the digests are backed by a TPM quote of the agent's "
+                "computer, not just stated by the agent."
+            ),
+        },
+        "required": ["agent_id"],
+        "additionalProperties": True,
+    }
+
+
+def control_schema_fragment() -> dict[str, Any]:
+    """Payload of security_control_lease events (spec/control-leases.md)."""
+    scope = {
+        "type": "object",
+        "description": "What the lease allows.",
+        "properties": {
+            "topics": arr(s(), "Control topics the holder may publish, e.g. ['/cmd_vel']."),
+            "max_speed_mps": f("Highest commanded linear speed allowed, m/s.", minimum=0),
+            "max_yaw_rate_rps": f("Highest commanded turn rate allowed, rad/s.", minimum=0),
+            "zones": arr(s(), "Zones the holder may operate in."),
+            "duration_s": f("Lease lifetime before renewal, seconds.", exclusiveMinimum=0),
+        },
+        "additionalProperties": True,
+    }
+    return {
+        "type": "object",
+        "description": (
+            "Who holds control of the robot, from the lease authority; see "
+            "spec/control-leases.md."
+        ),
+        "properties": {
+            "kind": {"type": "string", "enum": CONTROL_KINDS},
+            "severity": {"type": "string", "enum": SEVERITIES},
+            "lease_id": s("Identifier of the lease."),
+            "agent": control_agent(),
+            "previous_holder": control_agent(),
+            "scope": scope,
+            "issued_at": dt("When the lease was granted."),
+            "expires_at": dt("When the lease lapses unless renewed."),
+            "reason": s("Why control was denied, revoked, expired or a command refused."),
+            "policy_id": s("Identifier of the control policy in force."),
+            "policy_sha256": s(
+                "SHA-256 of the canonical JSON of the control policy.", pattern=HEX_SHA256
+            ),
+            "operator_override": b("True when a human operator took control."),
+            "command": {
+                "type": "object",
+                "description": "The refused command (command_rejected events).",
+                "properties": {"topic": s(), "node": s(), "detail": s()},
+                "additionalProperties": True,
+            },
+        },
+        "required": ["kind"],
+        "allOf": [
+            {
+                "if": {"properties": {"kind": {"enum": ["granted", "renewed"]}}, "required": ["kind"]},
+                "then": {"required": ["lease_id", "agent", "expires_at"]},
+            },
+            {
+                "if": {"properties": {"kind": {"enum": ["requested", "denied"]}}, "required": ["kind"]},
+                "then": {"required": ["agent"]},
+            },
+            {
+                "if": {"properties": {"kind": {"const": "handover"}}, "required": ["kind"]},
+                "then": {"required": ["lease_id", "agent", "previous_holder"]},
+            },
+            {
+                "if": {
+                    "properties": {"kind": {"enum": ["denied", "revoked", "command_rejected"]}},
+                    "required": ["kind"],
+                },
+                "then": {"required": ["reason"]},
+            },
+            {
+                "if": {"properties": {"kind": {"enum": ["released", "expired", "revoked"]}}, "required": ["kind"]},
+                "then": {"required": ["lease_id"]},
+            },
+        ],
+        "additionalProperties": True,
+    }
+
+
 def heartbeat_schema_fragment() -> dict[str, Any]:
     """Liveness payload of `system_heartbeat` events."""
     return {
@@ -1035,6 +1138,7 @@ def event_schema() -> dict[str, Any]:
             "provenance": provenance_schema_fragment(),
             "heartbeat": heartbeat_schema_fragment(),
             "ros_graph": ros_graph_schema_fragment(),
+            "control": control_schema_fragment(),
             "extensions": {
                 "type": "object",
                 "description": (

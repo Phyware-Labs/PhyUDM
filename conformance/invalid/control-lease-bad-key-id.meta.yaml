@@ -1,0 +1,5 @@
+purpose: "key_id is the lowercase hex SHA-256 of the agent's public key."
+expected_result: invalid
+schema_path: event.schema.json
+target_field_path: control.agent.key_id
+expected_failure_keyword: pattern

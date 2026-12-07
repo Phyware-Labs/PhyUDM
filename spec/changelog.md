@@ -8,6 +8,15 @@ spec text), see the root [`CHANGELOG.md`](../CHANGELOG.md).
 
 ### Unreleased
 
+### Version 0.0.7 (December 6, 2026)
+
+**Control leases:**
+- **Event type:** `security.control_lease`, with a `control` block: the step
+  (`requested`, `granted`, `renewed`, `released`, `expired`, `revoked`,
+  `denied`, `handover`, `command_rejected`), the lease, the agent (id, key,
+  node, code, model and policy digests, whether they were measured), the
+  scope, expiry, reason and policy. See [Control Leases](./control-leases.md).
+
 ### Version 0.0.6 (December 1, 2026)
 
 **Safety interventions:**

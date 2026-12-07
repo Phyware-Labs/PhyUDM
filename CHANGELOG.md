@@ -9,6 +9,38 @@ once it reaches `v0.1.0`.
 
 ## [Unreleased]
 
+## [0.0.7] — 2026-12-06
+
+### Added — control leases
+
+- **`spec/control-leases.md`** (also in `spec/udm-spec.md`): the
+  `security_control_lease` event type and its `control` block, recording who
+  holds control of a robot: the step (`requested`, `granted`, `renewed`,
+  `released`, `expired`, `revoked`, `denied`, `handover`,
+  `command_rejected`), the lease (`lease_id`, `issued_at`, `expires_at`,
+  `scope` with topics, speed and turn-rate limits, zones and duration), the
+  agent (`agent_id`, `key_id`, `node`, `code_sha256`, `model_sha256`,
+  `policy_sha256`, `measured`), the previous holder of a handover, the
+  reason, the policy and an operator override. Recommended severities, and
+  how to read "who was in control at time T" from the events.
+- **Schema v0.0.7** (`schemas/v0.0.7/`): the event type and the optional
+  `control` block, with the fields each step requires (for example
+  `granted` requires `lease_id`, `agent` and `expires_at`; `denied` requires
+  `agent` and `reason`). v0.0.3 to v0.0.6 are unchanged.
+- **Fixtures:** 5 valid and 6 invalid control-lease fixtures, plus a valid
+  `security_control_lease` envelope. The conformance suite, `make validate`,
+  the `udm` CLI default and `udm-mcp` move to 0.0.7; the CLI still embeds
+  0.0.3 to 0.0.6.
+- **`udm-verify`**: the package report lists the control-lease steps it
+  contains (`events.control`: kind, agent, lease, expiry, reason, and the
+  receiver's and the re-checked signature verdicts), so `udm verify` shows
+  who held control alongside whether the record is intact.
+
+### Changed
+
+- The Rust crates move from 0.0.6 to 0.0.7, so `udm --version` matches the
+  schema the CLI defaults to.
+
 ## [0.0.6] — 2026-12-01
 
 ### Added — safety interventions

@@ -42,7 +42,7 @@ Every UDM event MUST include `udm_version` as a top-level envelope field:
 
 ```json
 {
-  "udm_version": "0.0.6",
+  "udm_version": "0.0.7",
   "event_id": "01940000-0000-7000-8000-000000000001",
   "event_type": "telemetry_periodic",
   "source_id": "amr-001",
@@ -72,10 +72,10 @@ https://schemas.phyudm.org/v<MAJOR>.<MINOR>.<PATCH>/<path>.schema.json
 
 | Schema kind     | `$id`                                                                                    |
 |-----------------|------------------------------------------------------------------------------------------|
-| Envelope        | `https://schemas.phyudm.org/v0.0.6/envelope.schema.json`                                 |
-| Event           | `https://schemas.phyudm.org/v0.0.6/event.schema.json`                                    |
-| Object Ref      | `https://schemas.phyudm.org/v0.0.6/object_ref.schema.json`                               |
-| Domain          | `https://schemas.phyudm.org/v0.0.6/domains/<NN>-<slug>.schema.json`                      |
+| Envelope        | `https://schemas.phyudm.org/v0.0.7/envelope.schema.json`                                 |
+| Event           | `https://schemas.phyudm.org/v0.0.7/event.schema.json`                                    |
+| Object Ref      | `https://schemas.phyudm.org/v0.0.7/object_ref.schema.json`                               |
+| Domain          | `https://schemas.phyudm.org/v0.0.7/domains/<NN>-<slug>.schema.json`                      |
 
 Every schema uses
 [`$schema: "https://json-schema.org/draft/2020-12/schema"`](https://json-schema.org/specification.html).
@@ -95,12 +95,12 @@ implementation in `tools/validate.py` demonstrates both styles.
 
 ## 4. Compatibility Matrix
 
-| Producer ↓ / Consumer → | `0.0.3` | `0.0.4` | `0.0.5` | `0.0.6` | `0.1.x` (planned) | `0.2.x` (planned) | `1.0.x` (planned) |
+| Producer ↓ / Consumer → | `0.0.3` | `0.0.4` | `0.0.5` | `0.0.7` | `0.1.x` (planned) | `0.2.x` (planned) | `1.0.x` (planned) |
 |-------------------------|---------|---------|---------|---------|-------------------|-------------------|-------------------|
 | `0.0.3`                 | ✅       | ✅‡      | ✅‡      | ✅‡      | ✅†               | ⚠️ partial        | ⚠️ partial        |
 | `0.0.4`                 | ⚠️ partial | ✅    | ✅       | ✅       | ✅†               | ⚠️ partial        | ⚠️ partial        |
 | `0.0.5`                 | ⚠️ partial | ⚠️ partial | ✅ | ✅       | ✅†               | ⚠️ partial        | ⚠️ partial        |
-| `0.0.6`                 | ⚠️ partial | ⚠️ partial | ⚠️ partial | ✅ | ✅†               | ⚠️ partial        | ⚠️ partial        |
+| `0.0.7`                 | ⚠️ partial | ⚠️ partial | ⚠️ partial | ✅ | ✅†               | ⚠️ partial        | ⚠️ partial        |
 | `0.1.x`                 | ❌       | ❌       | ❌       | ❌       | ✅                | ✅†               | ⚠️ partial        |
 | `0.2.x`                 | ❌       | ❌       | ❌       | ❌       | ❌ (drop legacy)  | ✅                | ✅†               |
 | `1.0.x`                 | ❌       | ❌       | ❌       | ❌       | ❌                | ❌                | ✅                |
@@ -111,7 +111,7 @@ domains; ❌ = incompatible (consumer rejects). ‡ = except `0.0.3` events
 whose `provenance.signature` is not lowercase hex. A `0.0.3` consumer
 rejects `system_heartbeat` events from a `0.0.4` producer, and a `0.0.3` or
 `0.0.4` consumer rejects the `security_ros_graph_*` events of a `0.0.5`
-producer, and a consumer older than `0.0.6` rejects `safety_intervention`
+producer, and a consumer older than `0.0.7` rejects `safety_intervention`
 events.
 
 The matrix is updated with every MINOR or MAJOR release.

@@ -1,0 +1,20 @@
+{
+  "udm_version": "0.0.7",
+  "event_id": "01940000-0000-7000-8000-000000000861",
+  "event_type": "security_control_lease",
+  "source_id": "amr-001",
+  "source_type": "amr",
+  "captured_at": "2026-06-07T19:00:00Z",
+  "control": {
+    "kind": "granted",
+    "lease_id": "lease-0001",
+    "agent": {
+      "agent_id": "route-planner",
+      "key_id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "node": "/green_agent",
+      "code_sha256": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "model_sha256": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "measured": false
+    }
+  }
+}
