@@ -1,0 +1,955 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.phyudm.org/v0.0.8/event.schema.json",
+  "title": "UDM Event",
+  "description": "A complete UDM event: envelope fields + optional payloads for each of the 23 UDM domains + provenance + free-form extensions.",
+  "allOf": [
+    {
+      "$ref": "envelope.schema.json"
+    }
+  ],
+  "type": "object",
+  "properties": {
+    "identity": {
+      "$ref": "domains/01-identity.schema.json"
+    },
+    "location": {
+      "$ref": "domains/02-location.schema.json"
+    },
+    "motion": {
+      "$ref": "domains/03-motion.schema.json"
+    },
+    "power": {
+      "$ref": "domains/04-power.schema.json"
+    },
+    "operational": {
+      "$ref": "domains/05-operational.schema.json"
+    },
+    "navigation": {
+      "$ref": "domains/06-navigation.schema.json"
+    },
+    "perception": {
+      "$ref": "domains/07-perception.schema.json"
+    },
+    "safety": {
+      "$ref": "domains/08-safety.schema.json"
+    },
+    "actuators": {
+      "$ref": "domains/09-actuators.schema.json"
+    },
+    "communication": {
+      "$ref": "domains/10-communication.schema.json"
+    },
+    "compute": {
+      "$ref": "domains/11-compute.schema.json"
+    },
+    "ai": {
+      "$ref": "domains/12-ai.schema.json"
+    },
+    "maintenance": {
+      "$ref": "domains/13-maintenance.schema.json"
+    },
+    "context": {
+      "$ref": "domains/14-context.schema.json"
+    },
+    "payload": {
+      "$ref": "domains/15-payload.schema.json"
+    },
+    "manipulation": {
+      "$ref": "domains/16-manipulation.schema.json"
+    },
+    "hri": {
+      "$ref": "domains/17-hri.schema.json"
+    },
+    "coordination": {
+      "$ref": "domains/18-coordination.schema.json"
+    },
+    "simulation": {
+      "$ref": "domains/19-simulation.schema.json"
+    },
+    "thermal": {
+      "$ref": "domains/20-thermal.schema.json"
+    },
+    "audio": {
+      "$ref": "domains/21-audio.schema.json"
+    },
+    "environment_interaction": {
+      "$ref": "domains/22-environment-interaction.schema.json"
+    },
+    "compliance": {
+      "$ref": "domains/23-compliance.schema.json"
+    },
+    "provenance": {
+      "type": "object",
+      "description": "Producer-side integrity metadata: who signed the event, with which key and algorithm, its place in the producer's sequence, and the device's attestation state. Every field except `signature` is covered by the signature; see spec/provenance.md.",
+      "properties": {
+        "signer": {
+          "type": "string",
+          "description": "Class of signer, e.g. 'hmac' (shared secret, development) or 'tpm' (non-exportable hardware key)."
+        },
+        "algorithm": {
+          "type": "string",
+          "description": "Signature algorithm: 'es256' (ECDSA P-256 with SHA-256) or 'hmac-sha256' (development only). Other values are reserved."
+        },
+        "key_id": {
+          "type": "string",
+          "description": "Identifier of the signing key. For 'es256': lowercase hex SHA-256 of the key's DER SubjectPublicKeyInfo."
+        },
+        "signature": {
+          "type": "string",
+          "description": "Signature over the signing payload, lowercase hex. For 'es256': the 64-byte r || s (as in JWS). Absent when the event is covered by `batch` instead.",
+          "pattern": "^[0-9a-f]+$"
+        },
+        "signed_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the producer signed the event."
+        },
+        "signed_fields": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Deprecated: signatures cover the whole event (spec/provenance.md)."
+        },
+        "sequence_num": {
+          "type": "integer",
+          "description": "Per-source sequence number: starts at 1 and never decreases while `boot_counter` is unchanged.",
+          "minimum": 1
+        },
+        "boot_epoch": {
+          "type": "string",
+          "description": "Random identifier generated each time the producer starts.",
+          "minLength": 1
+        },
+        "boot_counter": {
+          "type": "integer",
+          "description": "Hardware-backed count of producer starts (e.g. a TPM NV counter); never decreases. Order events by (boot_counter, sequence_num).",
+          "minimum": 0
+        },
+        "agent_id": {
+          "type": "string",
+          "description": "Identifier of the producing agent instance."
+        },
+        "device_attestation": {
+          "type": "object",
+          "description": "The device's attestation state when the event was captured.",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": [
+                "tpm",
+                "software"
+              ],
+              "description": "'tpm': boot state attested by a TPM quote; 'software': no hardware root of trust."
+            },
+            "quote_id": {
+              "type": "string",
+              "description": "Receiver-issued identifier of the latest TPM quote."
+            },
+            "quote_status": {
+              "type": "string",
+              "description": "Receiver's verdict on that quote, e.g. 'verified'."
+            },
+            "warning": {
+              "type": "string"
+            },
+            "error": {
+              "type": "string",
+              "description": "Why the latest attestation refresh failed, if it did."
+            }
+          },
+          "required": [
+            "mode"
+          ],
+          "additionalProperties": true
+        },
+        "batch": {
+          "type": "object",
+          "description": "Merkle batch signature: the event is a leaf of a signed batch statement (spec/provenance.md#batch-signatures).",
+          "properties": {
+            "statement": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "description": "Statement format; this version defines 'udm.merkle-batch.v1'.",
+                  "minLength": 1
+                },
+                "batch_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "root": {
+                  "type": "string",
+                  "description": "Merkle root, lowercase hex.",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "leaf_count": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "first_sequence": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "last_sequence": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "boot_epoch": {
+                  "type": "string"
+                },
+                "key_id": {
+                  "type": "string"
+                },
+                "signed_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "type",
+                "root",
+                "leaf_count"
+              ],
+              "additionalProperties": true
+            },
+            "signature": {
+              "type": "string",
+              "description": "Signature over the canonical JSON of `statement`, lowercase hex.",
+              "pattern": "^[0-9a-f]+$"
+            },
+            "leaf_index": {
+              "type": "integer",
+              "description": "Zero-based position of this event.",
+              "minimum": 0
+            },
+            "proof": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              },
+              "description": "Audit path from this leaf to the root (RFC 9162), leaf first."
+            }
+          },
+          "required": [
+            "statement",
+            "signature",
+            "leaf_index",
+            "proof"
+          ],
+          "additionalProperties": true
+        }
+      },
+      "additionalProperties": true
+    },
+    "heartbeat": {
+      "type": "object",
+      "description": "Liveness of the producer, sent in `system_heartbeat` events. A receiver treats a source as overdue after missing heartbeats; see spec/provenance.md#heartbeats.",
+      "properties": {
+        "interval_sec": {
+          "type": "integer",
+          "description": "Seconds between heartbeats.",
+          "minimum": 1
+        },
+        "agent_id": {
+          "type": "string",
+          "description": "Identifier of the producing agent instance."
+        },
+        "agent_version": {
+          "type": "string",
+          "description": "Version of the producing agent."
+        }
+      },
+      "required": [
+        "interval_sec"
+      ],
+      "additionalProperties": true
+    },
+    "ros_graph": {
+      "type": "object",
+      "description": "Changes in a ROS 2 computation graph relative to a signed baseline; see spec/ros-graph.md.",
+      "properties": {
+        "severity": {
+          "type": "string",
+          "enum": [
+            "info",
+            "low",
+            "medium",
+            "high"
+          ],
+          "description": "The highest severity among `changes`."
+        },
+        "baseline_sha256": {
+          "type": "string",
+          "description": "SHA-256 of the canonical JSON of the baseline manifest.",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "policy_id": {
+          "type": "string",
+          "description": "Identifier of the graph policy in force."
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "node_added",
+                  "node_removed",
+                  "publisher_added",
+                  "publisher_removed",
+                  "publisher_replaced",
+                  "publisher_restarted",
+                  "subscriber_added",
+                  "subscriber_removed",
+                  "participant_unknown"
+                ]
+              },
+              "severity": {
+                "type": "string",
+                "enum": [
+                  "info",
+                  "low",
+                  "medium",
+                  "high"
+                ]
+              },
+              "topic": {
+                "type": "string"
+              },
+              "node": {
+                "type": "string"
+              },
+              "before": {
+                "type": "object",
+                "description": "A publisher or subscriber as seen through graph discovery.",
+                "properties": {
+                  "node": {
+                    "type": "string",
+                    "description": "Fully qualified node name, e.g. '/odom_relay'."
+                  },
+                  "gid": {
+                    "type": "string",
+                    "description": "Endpoint GID, lowercase hex.",
+                    "pattern": "^[0-9a-f]+$"
+                  },
+                  "topic_type": {
+                    "type": "string",
+                    "description": "Message type, e.g. 'nav_msgs/msg/Odometry'."
+                  },
+                  "qos": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "QoS profile (reliability, durability, depth, ...)."
+                  },
+                  "address": {
+                    "type": "string",
+                    "description": "Network address of the participant, where known."
+                  }
+                },
+                "required": [
+                  "node"
+                ],
+                "additionalProperties": true
+              },
+              "after": {
+                "type": "object",
+                "description": "A publisher or subscriber as seen through graph discovery.",
+                "properties": {
+                  "node": {
+                    "type": "string",
+                    "description": "Fully qualified node name, e.g. '/odom_relay'."
+                  },
+                  "gid": {
+                    "type": "string",
+                    "description": "Endpoint GID, lowercase hex.",
+                    "pattern": "^[0-9a-f]+$"
+                  },
+                  "topic_type": {
+                    "type": "string",
+                    "description": "Message type, e.g. 'nav_msgs/msg/Odometry'."
+                  },
+                  "qos": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "QoS profile (reliability, durability, depth, ...)."
+                  },
+                  "address": {
+                    "type": "string",
+                    "description": "Network address of the participant, where known."
+                  }
+                },
+                "required": [
+                  "node"
+                ],
+                "additionalProperties": true
+              },
+              "detail": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "severity"
+            ],
+            "additionalProperties": true
+          },
+          "description": "What changed since the baseline."
+        },
+        "manifest": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "The baseline itself (in security_ros_graph_baseline events): watched topics with their publishers and subscribers."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Why the graph cannot be observed (unobservable events)."
+        },
+        "observed_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the observer saw the graph in this state."
+        }
+      },
+      "additionalProperties": true
+    },
+    "control": {
+      "type": "object",
+      "description": "Who holds control of the robot, from the lease authority; see spec/control-leases.md.",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "requested",
+            "granted",
+            "renewed",
+            "released",
+            "expired",
+            "revoked",
+            "denied",
+            "handover",
+            "command_rejected"
+          ]
+        },
+        "severity": {
+          "type": "string",
+          "enum": [
+            "info",
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        "lease_id": {
+          "type": "string",
+          "description": "Identifier of the lease."
+        },
+        "agent": {
+          "type": "object",
+          "description": "The agent asking for, holding or losing control of the robot.",
+          "properties": {
+            "agent_id": {
+              "type": "string",
+              "description": "Stable identifier of the agent, e.g. 'route-planner'."
+            },
+            "key_id": {
+              "type": "string",
+              "description": "SHA-256 of the agent's DER public key (its lease identity).",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "node": {
+              "type": "string",
+              "description": "ROS 2 node the agent drives through, e.g. '/green_agent'."
+            },
+            "code_sha256": {
+              "type": "string",
+              "description": "Digest of the agent's code.",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "model_sha256": {
+              "type": "string",
+              "description": "Digest of the model weights it runs.",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "policy_sha256": {
+              "type": "string",
+              "description": "Digest of its policy or prompt configuration.",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "measured": {
+              "type": "boolean",
+              "description": "True when the digests are backed by a TPM quote of the agent's computer, not just stated by the agent."
+            }
+          },
+          "required": [
+            "agent_id"
+          ],
+          "additionalProperties": true
+        },
+        "previous_holder": {
+          "type": "object",
+          "description": "The agent asking for, holding or losing control of the robot.",
+          "properties": {
+            "agent_id": {
+              "type": "string",
+              "description": "Stable identifier of the agent, e.g. 'route-planner'."
+            },
+            "key_id": {
+              "type": "string",
+              "description": "SHA-256 of the agent's DER public key (its lease identity).",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "node": {
+              "type": "string",
+              "description": "ROS 2 node the agent drives through, e.g. '/green_agent'."
+            },
+            "code_sha256": {
+              "type": "string",
+              "description": "Digest of the agent's code.",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "model_sha256": {
+              "type": "string",
+              "description": "Digest of the model weights it runs.",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "policy_sha256": {
+              "type": "string",
+              "description": "Digest of its policy or prompt configuration.",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "measured": {
+              "type": "boolean",
+              "description": "True when the digests are backed by a TPM quote of the agent's computer, not just stated by the agent."
+            }
+          },
+          "required": [
+            "agent_id"
+          ],
+          "additionalProperties": true
+        },
+        "scope": {
+          "type": "object",
+          "description": "What the lease allows.",
+          "properties": {
+            "topics": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Control topics the holder may publish, e.g. ['/cmd_vel']."
+            },
+            "max_speed_mps": {
+              "type": "number",
+              "description": "Highest commanded linear speed allowed, m/s.",
+              "minimum": 0
+            },
+            "max_yaw_rate_rps": {
+              "type": "number",
+              "description": "Highest commanded turn rate allowed, rad/s.",
+              "minimum": 0
+            },
+            "zones": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Zones the holder may operate in."
+            },
+            "duration_s": {
+              "type": "number",
+              "description": "Lease lifetime before renewal, seconds.",
+              "exclusiveMinimum": 0
+            }
+          },
+          "additionalProperties": true
+        },
+        "issued_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the lease was granted."
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the lease lapses unless renewed."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Why control was denied, revoked, expired or a command refused."
+        },
+        "policy_id": {
+          "type": "string",
+          "description": "Identifier of the control policy in force."
+        },
+        "policy_sha256": {
+          "type": "string",
+          "description": "SHA-256 of the canonical JSON of the control policy.",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "operator_override": {
+          "type": "boolean",
+          "description": "True when a human operator took control."
+        },
+        "command": {
+          "type": "object",
+          "description": "The refused command (command_rejected events).",
+          "properties": {
+            "topic": {
+              "type": "string"
+            },
+            "node": {
+              "type": "string"
+            },
+            "detail": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": true
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "granted",
+                  "renewed"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "lease_id",
+              "agent",
+              "expires_at"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "requested",
+                  "denied"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "agent"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "handover"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "lease_id",
+              "agent",
+              "previous_holder"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "denied",
+                  "revoked",
+                  "command_rejected"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "reason"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "enum": [
+                  "released",
+                  "expired",
+                  "revoked"
+                ]
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "lease_id"
+            ]
+          }
+        }
+      ],
+      "additionalProperties": true
+    },
+    "inference": {
+      "type": "object",
+      "description": "One action chunk a learned policy produced: the model, what it was given and what it commanded; see spec/inference-records.md.",
+      "properties": {
+        "chunk_id": {
+          "type": "string",
+          "description": "Identifier of the chunk, unique per source."
+        },
+        "decision": {
+          "type": "string",
+          "enum": [
+            "accepted",
+            "rejected",
+            "unchecked"
+          ],
+          "description": "Whether the enforcement point let the chunk run."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Why the chunk was rejected."
+        },
+        "lease_id": {
+          "type": "string",
+          "description": "The control lease the chunk ran (or was refused) under."
+        },
+        "model": {
+          "type": "object",
+          "properties": {
+            "identity": {
+              "type": "string",
+              "description": "SHA-256 identifying the model, as reported or measured.",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "measured": {
+              "type": "boolean",
+              "description": "True when the identity was measured, not stated, by the server."
+            },
+            "stack": {
+              "type": "string",
+              "description": "Policy-serving stack, e.g. 'openpi', 'gr00t', 'lerobot'."
+            },
+            "deployment": {
+              "type": "string",
+              "description": "Deployment or server name."
+            },
+            "server_key_id": {
+              "type": "string",
+              "description": "Key id of the policy server that signed the chunk.",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          "required": [
+            "identity"
+          ],
+          "additionalProperties": true
+        },
+        "instruction": {
+          "type": "object",
+          "description": "The language instruction or task the model was conditioned on.",
+          "properties": {
+            "sha256": {
+              "type": "string",
+              "description": "SHA-256 of the instruction text, UTF-8.",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "text": {
+              "type": "string",
+              "description": "The instruction itself, when the producer may record it."
+            },
+            "task_id": {
+              "type": "string",
+              "description": "Task identifier, when instructions come from a planner."
+            },
+            "source": {
+              "type": "string",
+              "description": "Who issued it: 'operator', 'planner', an agent id, ..."
+            }
+          },
+          "additionalProperties": true
+        },
+        "observation": {
+          "type": "object",
+          "description": "What the model was given.",
+          "properties": {
+            "captured_at": {
+              "type": "string",
+              "format": "date-time",
+              "description": "When the observation was captured."
+            },
+            "state_sha256": {
+              "type": "string",
+              "description": "SHA-256 of the state vector: float64 little-endian, in state_names order.",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "state_names": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "frames": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "description": "One camera frame the model was given.",
+                "properties": {
+                  "camera": {
+                    "type": "string",
+                    "description": "Camera name, as the robot names it."
+                  },
+                  "sha256": {
+                    "type": "string",
+                    "description": "SHA-256 of the raw pixels: uint8, height x width x channels, row-major.",
+                    "pattern": "^[0-9a-f]{64}$"
+                  },
+                  "width": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "height": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "channels": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "evidence_ref": {
+                    "type": "string",
+                    "description": "Where a retained copy of the frame is kept (e.g. an evidence locker object)."
+                  }
+                },
+                "required": [
+                  "camera",
+                  "sha256"
+                ],
+                "additionalProperties": true
+              }
+            }
+          },
+          "additionalProperties": true
+        },
+        "chunk": {
+          "type": "object",
+          "description": "What the model commanded.",
+          "properties": {
+            "sha256": {
+              "type": "string",
+              "description": "SHA-256 of the chunk (spec/inference-records.md#chunk-digest).",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "horizon": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "interval_s": {
+              "type": "number",
+              "description": "Time between steps.",
+              "exclusiveMinimum": 0
+            },
+            "action_names": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "limits": {
+              "type": "object",
+              "description": "Measured values, e.g. max_joint_speed_rps.",
+              "additionalProperties": {
+                "type": "number"
+              }
+            }
+          },
+          "required": [
+            "sha256",
+            "horizon",
+            "interval_s"
+          ],
+          "additionalProperties": true
+        },
+        "timing": {
+          "type": "object",
+          "properties": {
+            "inference_ms": {
+              "type": "number",
+              "minimum": 0
+            },
+            "round_trip_ms": {
+              "type": "number",
+              "minimum": 0
+            }
+          },
+          "additionalProperties": true
+        }
+      },
+      "required": [
+        "decision",
+        "model",
+        "chunk"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "decision": {
+                "const": "rejected"
+              }
+            },
+            "required": [
+              "decision"
+            ]
+          },
+          "then": {
+            "required": [
+              "reason"
+            ]
+          }
+        }
+      ],
+      "additionalProperties": true
+    },
+    "extensions": {
+      "type": "object",
+      "description": "Free-form extension payload. Vendor-specific keys SHOULD be prefixed with ``custom_`` or the vendor namespace; see spec/appendix-b.md.",
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}

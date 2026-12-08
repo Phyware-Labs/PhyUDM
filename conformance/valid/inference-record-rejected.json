@@ -1,0 +1,35 @@
+{
+  "udm_version": "0.0.8",
+  "event_id": "01940000-0000-7000-8000-000000000881",
+  "event_type": "ai_inference",
+  "source_id": "amr-001",
+  "source_type": "amr",
+  "captured_at": "2026-06-07T19:00:00Z",
+  "inference": {
+    "chunk_id": "chunk-000124",
+    "decision": "rejected",
+    "reason": "model_sha256 is not the approved one",
+    "model": {
+      "identity": "d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4",
+      "measured": false,
+      "stack": "lerobot",
+      "deployment": "so101-pick"
+    },
+    "chunk": {
+      "sha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+      "horizon": 10,
+      "interval_s": 0.05,
+      "action_names": [
+        "shoulder_pan.pos",
+        "shoulder_lift.pos",
+        "elbow_flex.pos",
+        "wrist_flex.pos",
+        "wrist_roll.pos",
+        "gripper.pos"
+      ],
+      "limits": {
+        "max_joint_speed_rps": 0.42
+      }
+    }
+  }
+}

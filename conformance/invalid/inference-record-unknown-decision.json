@@ -1,0 +1,30 @@
+{
+  "udm_version": "0.0.8",
+  "event_id": "01940000-0000-7000-8000-000000000891",
+  "event_type": "ai_inference",
+  "source_id": "amr-001",
+  "source_type": "amr",
+  "captured_at": "2026-06-07T19:00:00Z",
+  "inference": {
+    "decision": "maybe",
+    "model": {
+      "identity": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
+    },
+    "chunk": {
+      "sha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+      "horizon": 10,
+      "interval_s": 0.05,
+      "action_names": [
+        "shoulder_pan.pos",
+        "shoulder_lift.pos",
+        "elbow_flex.pos",
+        "wrist_flex.pos",
+        "wrist_roll.pos",
+        "gripper.pos"
+      ],
+      "limits": {
+        "max_joint_speed_rps": 0.42
+      }
+    }
+  }
+}

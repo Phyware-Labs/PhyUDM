@@ -9,6 +9,30 @@ once it reaches `v0.1.0`.
 
 ## [Unreleased]
 
+## [0.0.8] — 2026-12-08
+
+### Added — inference records
+
+- **`spec/inference-records.md`** (also in `spec/udm-spec.md`): the
+  `ai_inference` event type and its `inference` block, one per action chunk a
+  learned policy (VLA, world-action model) produced: the decision
+  (`accepted`, `rejected` with a reason, `unchecked`), the control lease, the
+  model (`identity`, `measured`, `stack`, `deployment`, `server_key_id`),
+  digests of the instruction, state and camera frames (with optional
+  `evidence_ref`), the chunk digest, horizon, interval and measured `limits`,
+  and timing. Defines each digest so retained data can be matched to a
+  signed record offline.
+- **Schema v0.0.8** (`schemas/v0.0.8/`): the event type and the optional
+  `inference` block. v0.0.3 to v0.0.7 are unchanged.
+- **Fixtures:** 3 valid and 5 invalid inference-record fixtures, plus a valid
+  `ai_inference` envelope. The conformance suite, `make validate`, the `udm`
+  CLI default and `udm-mcp` move to 0.0.8; the CLI still embeds 0.0.3 to
+  0.0.7.
+
+### Changed
+
+- The Rust crates move from 0.0.7 to 0.0.8.
+
 ## [0.0.7] — 2026-12-06
 
 ### Added — control leases

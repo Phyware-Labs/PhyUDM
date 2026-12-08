@@ -31,7 +31,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-VERSION = "0.0.7"
+VERSION = "0.0.8"
 SCHEMA_HOST = "https://schemas.phyudm.org"
 BASE_ID = f"{SCHEMA_HOST}/v{VERSION}"
 DRAFT = "https://json-schema.org/draft/2020-12/schema"
@@ -58,6 +58,7 @@ ENUMS: dict[str, list[str]] = {
         "security_ros_graph_unobservable",
         "safety_intervention",
         "security_control_lease",
+        "ai_inference",
         "error", "custom",
     ],
     "SourceType": [
@@ -1100,6 +1101,112 @@ def control_schema_fragment() -> dict[str, Any]:
     }
 
 
+INFERENCE_DECISIONS = ["accepted", "rejected", "unchecked"]
+
+
+def inference_schema_fragment() -> dict[str, Any]:
+    """Payload of ai_inference events (spec/inference-records.md)."""
+    digest = lambda d: s(d, pattern=HEX_SHA256)  # noqa: E731
+    frame = {
+        "type": "object",
+        "description": "One camera frame the model was given.",
+        "properties": {
+            "camera": s("Camera name, as the robot names it."),
+            "sha256": digest("SHA-256 of the raw pixels: uint8, height x width x channels, row-major."),
+            "width": i(minimum=1),
+            "height": i(minimum=1),
+            "channels": i(minimum=1),
+            "evidence_ref": s("Where a retained copy of the frame is kept (e.g. an evidence locker object)."),
+        },
+        "required": ["camera", "sha256"],
+        "additionalProperties": True,
+    }
+    return {
+        "type": "object",
+        "description": (
+            "One action chunk a learned policy produced: the model, what it was given and "
+            "what it commanded; see spec/inference-records.md."
+        ),
+        "properties": {
+            "chunk_id": s("Identifier of the chunk, unique per source."),
+            "decision": {
+                "type": "string",
+                "enum": INFERENCE_DECISIONS,
+                "description": "Whether the enforcement point let the chunk run.",
+            },
+            "reason": s("Why the chunk was rejected."),
+            "lease_id": s("The control lease the chunk ran (or was refused) under."),
+            "model": {
+                "type": "object",
+                "properties": {
+                    "identity": digest("SHA-256 identifying the model, as reported or measured."),
+                    "measured": b("True when the identity was measured, not stated, by the server."),
+                    "stack": s("Policy-serving stack, e.g. 'openpi', 'gr00t', 'lerobot'."),
+                    "deployment": s("Deployment or server name."),
+                    "server_key_id": digest("Key id of the policy server that signed the chunk."),
+                },
+                "required": ["identity"],
+                "additionalProperties": True,
+            },
+            "instruction": {
+                "type": "object",
+                "description": "The language instruction or task the model was conditioned on.",
+                "properties": {
+                    "sha256": digest("SHA-256 of the instruction text, UTF-8."),
+                    "text": s("The instruction itself, when the producer may record it."),
+                    "task_id": s("Task identifier, when instructions come from a planner."),
+                    "source": s("Who issued it: 'operator', 'planner', an agent id, ..."),
+                },
+                "additionalProperties": True,
+            },
+            "observation": {
+                "type": "object",
+                "description": "What the model was given.",
+                "properties": {
+                    "captured_at": dt("When the observation was captured."),
+                    "state_sha256": digest(
+                        "SHA-256 of the state vector: float64 little-endian, in state_names order."
+                    ),
+                    "state_names": arr(s()),
+                    "frames": arr(frame),
+                },
+                "additionalProperties": True,
+            },
+            "chunk": {
+                "type": "object",
+                "description": "What the model commanded.",
+                "properties": {
+                    "sha256": digest("SHA-256 of the chunk (spec/inference-records.md#chunk-digest)."),
+                    "horizon": i(minimum=1),
+                    "interval_s": f("Time between steps.", exclusiveMinimum=0),
+                    "action_names": arr(s()),
+                    "limits": {
+                        "type": "object",
+                        "description": "Measured values, e.g. max_joint_speed_rps.",
+                        "additionalProperties": {"type": "number"},
+                    },
+                },
+                "required": ["sha256", "horizon", "interval_s"],
+                "additionalProperties": True,
+            },
+            "timing": {
+                "type": "object",
+                "properties": {
+                    "inference_ms": f(minimum=0),
+                    "round_trip_ms": f(minimum=0),
+                },
+                "additionalProperties": True,
+            },
+        },
+        "required": ["decision", "model", "chunk"],
+        "allOf": [{
+            "if": {"properties": {"decision": {"const": "rejected"}}, "required": ["decision"]},
+            "then": {"required": ["reason"]},
+        }],
+        "additionalProperties": True,
+    }
+
+
 def heartbeat_schema_fragment() -> dict[str, Any]:
     """Liveness payload of `system_heartbeat` events."""
     return {
@@ -1139,6 +1246,7 @@ def event_schema() -> dict[str, Any]:
             "heartbeat": heartbeat_schema_fragment(),
             "ros_graph": ros_graph_schema_fragment(),
             "control": control_schema_fragment(),
+            "inference": inference_schema_fragment(),
             "extensions": {
                 "type": "object",
                 "description": (
