@@ -35,6 +35,7 @@ cannot be quietly removed later.
 | `reason` | string | Why control was denied, revoked or expired, or a command refused. |
 | `policy_id`, `policy_sha256` | string, hex | The control policy in force, and the SHA-256 of its canonical JSON. |
 | `operator_override` | boolean | A human operator took control. |
+| `task` | object | The instruction the lease is for: `instruction_sha256`, `instruction` (when it may be recorded), `task_id`, `source` (`operator`, `planner`, an agent id). With instruction-aware leases a lease covers one model and one task; a new instruction ends the lease and needs a new grant, so every instruction change is a signed `granted` or `denied`. |
 | `command` | object | The refused command (`topic`, `node`, `detail`) in `command_rejected` events. |
 
 An **agent** is identified by `agent_id` (required) and, where known, `key_id`

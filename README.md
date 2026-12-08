@@ -77,8 +77,8 @@ output with the canonical JSON Schema (`make validate`). The
 shows a fully-populated event payload spanning multiple domains.
 
 > **Phase 2 — landed.** Canonical JSON Schema (Draft 2020-12) artifacts
-> live under [`schemas/v0.0.8/`](./schemas/v0.0.8/); a 185-fixture
-> conformance suite (93 valid + 76 invalid + 15 edge + 1 legacy), plus
+> live under [`schemas/v0.0.8/`](./schemas/v0.0.8/); a 187-fixture
+> conformance suite (94 valid + 77 invalid + 15 edge + 1 legacy), plus
 > signing test vectors, lives
 > under [`conformance/`](./conformance/); the versioning contract is at
 > [`spec/versioning.md`](./spec/versioning.md). Run `make validate` to
@@ -148,7 +148,7 @@ for a fully-worked multi-domain example.
 |---|---|
 | Specification text | `v0.0.8` (draft) — see [`CHANGELOG.md`](./CHANGELOG.md) |
 | JSON Schema artifacts | ✅ [`schemas/v0.0.8/`](./schemas/v0.0.8/) (Phase 2) |
-| Conformance suite | ✅ [`conformance/`](./conformance/) — 185 fixtures (Phase 2) |
+| Conformance suite | ✅ [`conformance/`](./conformance/) — 187 fixtures (Phase 2) |
 | Versioning contract | ✅ [`spec/versioning.md`](./spec/versioning.md) (Phase 2) |
 | CLI | ✅ [`crates/udm-cli/`](./crates/udm-cli/) |
 | MCP server | ✅ [`crates/udm-mcp/`](./crates/udm-mcp/) |

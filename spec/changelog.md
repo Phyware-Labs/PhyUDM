@@ -18,6 +18,9 @@ spec text), see the root [`CHANGELOG.md`](../CHANGELOG.md).
   digest, horizon, interval and measured limits, and timing. Defines the
   digests. See [Inference Records](./inference-records.md).
 
+- **Control leases:** an optional `task` in the `control` block (instruction
+  digest and text, task id, source) for instruction-aware leases.
+
 ### Version 0.0.7 (December 6, 2026)
 
 **Control leases:**

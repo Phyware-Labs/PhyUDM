@@ -22,10 +22,15 @@ once it reaches `v0.1.0`.
   `evidence_ref`), the chunk digest, horizon, interval and measured `limits`,
   and timing. Defines each digest so retained data can be matched to a
   signed record offline.
+- **Instruction-aware control leases:** an optional `task` object in the
+  `control` block (`instruction_sha256`, `instruction`, `task_id`,
+  `source`): a lease can cover one model and one task, so every
+  instruction change is a signed grant or denial.
 - **Schema v0.0.8** (`schemas/v0.0.8/`): the event type and the optional
   `inference` block. v0.0.3 to v0.0.7 are unchanged.
-- **Fixtures:** 3 valid and 5 invalid inference-record fixtures, plus a valid
-  `ai_inference` envelope. The conformance suite, `make validate`, the `udm`
+- **Fixtures:** 3 valid and 5 invalid inference-record fixtures, a valid
+  `ai_inference` envelope, and a valid and an invalid control-lease task
+  fixture. The conformance suite, `make validate`, the `udm`
   CLI default and `udm-mcp` move to 0.0.8; the CLI still embeds 0.0.3 to
   0.0.7.
 

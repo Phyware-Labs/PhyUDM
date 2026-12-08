@@ -596,6 +596,30 @@
           "type": "boolean",
           "description": "True when a human operator took control."
         },
+        "task": {
+          "type": "object",
+          "description": "The instruction or task the lease is for (instruction-aware leases): a lease covers one model and one task.",
+          "properties": {
+            "instruction_sha256": {
+              "type": "string",
+              "description": "SHA-256 of the instruction text, UTF-8.",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "instruction": {
+              "type": "string",
+              "description": "The instruction, when the producer may record it."
+            },
+            "task_id": {
+              "type": "string",
+              "description": "Task identifier, when tasks come from a planner."
+            },
+            "source": {
+              "type": "string",
+              "description": "Who issued it: 'operator', 'planner', an agent id, ..."
+            }
+          },
+          "additionalProperties": true
+        },
         "command": {
           "type": "object",
           "description": "The refused command (command_rejected events).",

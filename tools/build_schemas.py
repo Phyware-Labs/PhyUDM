@@ -1064,6 +1064,22 @@ def control_schema_fragment() -> dict[str, Any]:
                 "SHA-256 of the canonical JSON of the control policy.", pattern=HEX_SHA256
             ),
             "operator_override": b("True when a human operator took control."),
+            "task": {
+                "type": "object",
+                "description": (
+                    "The instruction or task the lease is for (instruction-aware leases): "
+                    "a lease covers one model and one task."
+                ),
+                "properties": {
+                    "instruction_sha256": s(
+                        "SHA-256 of the instruction text, UTF-8.", pattern=HEX_SHA256
+                    ),
+                    "instruction": s("The instruction, when the producer may record it."),
+                    "task_id": s("Task identifier, when tasks come from a planner."),
+                    "source": s("Who issued it: 'operator', 'planner', an agent id, ..."),
+                },
+                "additionalProperties": True,
+            },
             "command": {
                 "type": "object",
                 "description": "The refused command (command_rejected events).",

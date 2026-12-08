@@ -760,6 +760,12 @@ def emit_valid_control_leases() -> int:
             "agent": OPERATOR, "previous_holder": GREEN_AGENT, "operator_override": True,
             "expires_at": "2026-12-06T18:01:10Z",
         }), "A human operator takes control from the agent holding the lease."),
+        ("control-lease-granted-for-task", _control_event(845, {
+            "kind": "granted", "severity": "info", "lease_id": "lease-0003",
+            "agent": GREEN_AGENT, "expires_at": "2026-12-06T18:02:10Z",
+            "task": {"instruction_sha256": "7a" * 32, "instruction": "put the cube in the bowl",
+                     "source": "operator"},
+        }), "A lease for one model and one instruction."),
         ("control-lease-expired", _control_event(843, {
             "kind": "expired", "severity": "low", "lease_id": "lease-0001",
             "agent": GREEN_AGENT, "reason": "not renewed",
@@ -797,6 +803,11 @@ def emit_invalid_control_leases() -> int:
          _control_event(864, {"kind": "requested", "agent": {**RED_AGENT, "key_id": "not-hex"}}),
          "key_id is the lowercase hex SHA-256 of the agent's public key.",
          "control.agent.key_id", "pattern"),
+        ("control-lease-bad-instruction-digest",
+         _control_event(866, {"kind": "denied", "agent": RED_AGENT, "reason": "x",
+                              "task": {"instruction_sha256": "not-hex"}}),
+         "The instruction digest is lowercase hex SHA-256.",
+         "control.task.instruction_sha256", "pattern"),
         ("control-lease-negative-speed",
          _control_event(865, {
              "kind": "granted", "lease_id": "lease-0003", "agent": GREEN_AGENT,
