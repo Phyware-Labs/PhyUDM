@@ -1,0 +1,19 @@
+{
+  "udm_version": "0.0.8",
+  "event_id": "01940000-0000-7000-8000-000000000882",
+  "event_type": "ai_inference",
+  "source_id": "amr-001",
+  "source_type": "amr",
+  "captured_at": "2026-06-07T19:00:00Z",
+  "inference": {
+    "decision": "unchecked",
+    "model": {
+      "identity": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"
+    },
+    "chunk": {
+      "sha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+      "horizon": 1,
+      "interval_s": 0.1
+    }
+  }
+}

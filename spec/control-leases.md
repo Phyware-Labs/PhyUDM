@@ -30,11 +30,12 @@ cannot be quietly removed later.
 | `lease_id` | string | Identifier of the lease. |
 | `agent` | agent | The agent asking for, holding or losing control. |
 | `previous_holder` | agent | Who held control before a `handover`. |
-| `scope` | object | What the lease allows: `topics` (control topics the holder may publish), `max_speed_mps`, `max_yaw_rate_rps`, `zones`, `duration_s`. |
+| `scope` | object | What the lease allows: `topics` (control topics the holder may publish), `max_speed_mps`, `max_yaw_rate_rps`, `zones`, `duration_s`; for arms `max_joint_speed_rps`, `max_joint_accel_rps2`, `joint_limits` (`{joint: [low, high]}`), `workspace` (`frame`, `min`, `max` for the tool point), and `max_tracking_error_rad` (commanded vs observed). An enforcement point measures each command or chunk against these and reports the measured values (`max_joint_speed_rps`, `max_joint_accel_rps2`, `joint_limit_excess_rad`, `workspace_excess_m`, `tracking_error_rad`); a refusal is a `command_rejected` naming the bound. |
 | `issued_at`, `expires_at` | date-time | When the lease was granted, and when it lapses unless renewed. |
 | `reason` | string | Why control was denied, revoked or expired, or a command refused. |
 | `policy_id`, `policy_sha256` | string, hex | The control policy in force, and the SHA-256 of its canonical JSON. |
 | `operator_override` | boolean | A human operator took control. |
+| `task` | object | The instruction the lease is for: `instruction_sha256`, `instruction` (when it may be recorded), `task_id`, `source` (`operator`, `planner`, an agent id). With instruction-aware leases a lease covers one model and one task; a new instruction ends the lease and needs a new grant, so every instruction change is a signed `granted` or `denied`. |
 | `command` | object | The refused command (`topic`, `node`, `detail`) in `command_rejected` events. |
 
 An **agent** is identified by `agent_id` (required) and, where known, `key_id`

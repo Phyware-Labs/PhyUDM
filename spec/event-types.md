@@ -35,6 +35,7 @@
 | `communication.disconnected` | Network/fleet connection lost |
 | `ai.decision` | AI/ML model decision trace |
 | `ai.intervention` | Human override of AI decision |
+| `ai.inference` | One action chunk a learned policy produced, and whether it ran; see [Inference Records](./inference-records.md) |
 | `system.startup` | System initialization |
 | `system.shutdown` | System shutdown |
 | `system.heartbeat` | Producer liveness heartbeat; see [Heartbeats](./provenance.md#heartbeats) |

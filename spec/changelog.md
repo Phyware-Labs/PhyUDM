@@ -8,6 +8,21 @@ spec text), see the root [`CHANGELOG.md`](../CHANGELOG.md).
 
 ### Unreleased
 
+### Version 0.0.8 (December 8, 2026)
+
+**Inference records:**
+- **Event type:** `ai.inference`, with an `inference` block per action chunk a
+  learned policy produced: the decision (`accepted`, `rejected`, `unchecked`)
+  and reason, the lease, the model (identity, measured, stack, deployment,
+  server key), digests of the instruction, state and camera frames, the chunk
+  digest, horizon, interval and measured limits, and timing. Defines the
+  digests. See [Inference Records](./inference-records.md).
+
+- **Control leases:** an optional `task` in the `control` block (instruction
+  digest and text, task id, source) for instruction-aware leases; arm bounds
+  in the scope (`max_joint_speed_rps`, `max_joint_accel_rps2`, `joint_limits`,
+  `workspace`, `max_tracking_error_rad`).
+
 ### Version 0.0.7 (December 6, 2026)
 
 **Control leases:**

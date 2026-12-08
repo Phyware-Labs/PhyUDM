@@ -24,7 +24,7 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CONFORMANCE_DIR = REPO_ROOT / "conformance"
-SCHEMA_VERSION = "0.0.7"
+SCHEMA_VERSION = "0.0.8"
 
 EVENT_SCHEMA = "event.schema.json"
 DOMAIN_SCHEMA_TEMPLATE = "domains/{slug}.schema.json"
@@ -282,6 +282,7 @@ def emit_valid_minimal() -> int:
         "security_ros_graph_unobservable",
         "safety_intervention",
         "security_control_lease",
+        "ai_inference",
     ]
     for et in event_types:
         count += 1
@@ -759,6 +760,17 @@ def emit_valid_control_leases() -> int:
             "agent": OPERATOR, "previous_holder": GREEN_AGENT, "operator_override": True,
             "expires_at": "2026-12-06T18:01:10Z",
         }), "A human operator takes control from the agent holding the lease."),
+        ("control-lease-granted-for-task", _control_event(845, {
+            "kind": "granted", "severity": "info", "lease_id": "lease-0003",
+            "agent": GREEN_AGENT, "expires_at": "2026-12-06T18:02:10Z",
+            "task": {"instruction_sha256": "7a" * 32, "instruction": "put the cube in the bowl",
+                     "source": "operator"},
+            "scope": {"topics": ["/arm/joint_targets"], "max_joint_speed_rps": 1.0,
+                      "max_joint_accel_rps2": 6.0, "max_tracking_error_rad": 0.2,
+                      "joint_limits": {"elbow_flex.pos": [-0.5, 1.2]},
+                      "workspace": {"frame": "base", "min": [0.0, -0.05, -0.2],
+                                    "max": [0.3, 0.15, 0.2]}},
+        }), "A lease for one model and one instruction, with arm bounds."),
         ("control-lease-expired", _control_event(843, {
             "kind": "expired", "severity": "low", "lease_id": "lease-0001",
             "agent": GREEN_AGENT, "reason": "not renewed",
@@ -796,12 +808,116 @@ def emit_invalid_control_leases() -> int:
          _control_event(864, {"kind": "requested", "agent": {**RED_AGENT, "key_id": "not-hex"}}),
          "key_id is the lowercase hex SHA-256 of the agent's public key.",
          "control.agent.key_id", "pattern"),
+        ("control-lease-workspace-without-bounds",
+         _control_event(867, {"kind": "granted", "lease_id": "lease-0004", "agent": GREEN_AGENT,
+                              "expires_at": "2026-12-06T18:00:10Z",
+                              "scope": {"workspace": {"frame": "base"}}}),
+         "A workspace gives its min and max corners.",
+         "control.scope.workspace.min", "required"),
+        ("control-lease-bad-instruction-digest",
+         _control_event(866, {"kind": "denied", "agent": RED_AGENT, "reason": "x",
+                              "task": {"instruction_sha256": "not-hex"}}),
+         "The instruction digest is lowercase hex SHA-256.",
+         "control.task.instruction_sha256", "pattern"),
         ("control-lease-negative-speed",
          _control_event(865, {
              "kind": "granted", "lease_id": "lease-0003", "agent": GREEN_AGENT,
              "expires_at": "2026-12-06T18:00:10Z", "scope": {"max_speed_mps": -0.1},
          }),
          "Scope limits are not negative.", "control.scope.max_speed_mps", "minimum"),
+    ]
+    for name, payload, purpose, target, keyword in cases:
+        _write_pair(folder, name, payload, {
+            "purpose": purpose,
+            "expected_result": "invalid",
+            "schema_path": EVENT_SCHEMA,
+            "target_field_path": target,
+            "expected_failure_keyword": keyword,
+        })
+    return len(cases)
+
+
+# Inference records (spec/inference-records.md).
+INFERENCE_MODEL: dict[str, Any] = {
+    "identity": "c3" * 32, "measured": False, "stack": "lerobot", "deployment": "so101-pick",
+}
+INFERENCE_CHUNK: dict[str, Any] = {
+    "sha256": "5e" * 32, "horizon": 10, "interval_s": 0.05,
+    "action_names": ["shoulder_pan.pos", "shoulder_lift.pos", "elbow_flex.pos",
+                     "wrist_flex.pos", "wrist_roll.pos", "gripper.pos"],
+    "limits": {"max_joint_speed_rps": 0.42},
+}
+
+
+def _inference_event(n: int, inference: dict[str, Any]) -> dict[str, Any]:
+    out = _bump_event_id(BASE_ENVELOPE, n)
+    out["event_type"] = "ai_inference"
+    out["inference"] = inference
+    return out
+
+
+def emit_valid_inference_records() -> int:
+    folder = CONFORMANCE_DIR / "valid"
+    cases = [
+        ("inference-record-accepted", {
+            **_inference_event(880, {
+                "chunk_id": "chunk-000123", "decision": "accepted", "lease_id": "lease-0001",
+                "model": INFERENCE_MODEL,
+                "instruction": {"sha256": "1a" * 32, "text": "put the cube in the bowl",
+                                "source": "operator"},
+                "observation": {
+                    "captured_at": "2026-12-08T10:00:00.100Z", "state_sha256": "2b" * 32,
+                    "state_names": INFERENCE_CHUNK["action_names"],
+                    "frames": [{"camera": "front", "sha256": "3c" * 32, "width": 640,
+                                "height": 480, "channels": 3,
+                                "evidence_ref": "locker://incident-7/frames/3c3c.png"}],
+                },
+                "chunk": INFERENCE_CHUNK,
+                "timing": {"inference_ms": 41.5, "round_trip_ms": 48.0},
+            }),
+            "provenance": deepcopy(ES256_PROVENANCE),
+        }, "A chunk that ran: model, instruction, observation and chunk digests."),
+        ("inference-record-rejected", _inference_event(881, {
+            "chunk_id": "chunk-000124", "decision": "rejected",
+            "reason": "model_sha256 is not the approved one",
+            "model": {**INFERENCE_MODEL, "identity": "d4" * 32},
+            "chunk": INFERENCE_CHUNK,
+        }), "A chunk refused before it moved the robot."),
+        ("inference-record-minimal", _inference_event(882, {
+            "decision": "unchecked", "model": {"identity": "c3" * 32},
+            "chunk": {"sha256": "5e" * 32, "horizon": 1, "interval_s": 0.1},
+        }), "The least a record carries."),
+    ]
+    for name, payload, purpose in cases:
+        _write_pair(folder, name, payload, {
+            "purpose": purpose,
+            "expected_result": "valid",
+            "schema_path": EVENT_SCHEMA,
+        })
+    return len(cases)
+
+
+def emit_invalid_inference_records() -> int:
+    folder = CONFORMANCE_DIR / "invalid"
+    good = {"decision": "accepted", "model": {"identity": "c3" * 32}, "chunk": INFERENCE_CHUNK}
+    cases = [
+        ("inference-record-rejected-without-reason",
+         _inference_event(890, {**good, "decision": "rejected"}),
+         "A rejection says why.", "inference.reason", "required"),
+        ("inference-record-unknown-decision",
+         _inference_event(891, {**good, "decision": "maybe"}),
+         "Decisions come from a fixed list.", "inference.decision", "enum"),
+        ("inference-record-without-chunk-digest",
+         _inference_event(892, {**good, "chunk": {"horizon": 10, "interval_s": 0.05}}),
+         "A record names the chunk by its digest.", "inference.chunk.sha256", "required"),
+        ("inference-record-bad-frame-digest",
+         _inference_event(893, {**good, "observation": {
+             "frames": [{"camera": "front", "sha256": "not-hex"}]}}),
+         "Frame digests are lowercase hex SHA-256.",
+         "inference.observation.frames.sha256", "pattern"),
+        ("inference-record-model-without-identity",
+         _inference_event(894, {**good, "model": {"stack": "openpi"}}),
+         "A record names the model.", "inference.model.identity", "required"),
     ]
     for name, payload, purpose, target, keyword in cases:
         _write_pair(folder, name, payload, {
@@ -1389,12 +1505,14 @@ def main() -> None:
         "valid_ros_graph": emit_valid_ros_graph(),
         "valid_safety_interventions": emit_valid_safety_interventions(),
         "valid_control_leases": emit_valid_control_leases(),
+        "valid_inference_records": emit_valid_inference_records(),
         "invalid_envelope": emit_invalid_envelope(),
         "invalid_domain": emit_invalid_domain(),
         "invalid_provenance": emit_invalid_provenance(),
         "invalid_ros_graph": emit_invalid_ros_graph(),
         "invalid_safety_interventions": emit_invalid_safety_interventions(),
         "invalid_control_leases": emit_invalid_control_leases(),
+        "invalid_inference_records": emit_invalid_inference_records(),
         "edge": emit_edge(),
         "legacy": emit_legacy(),
     }

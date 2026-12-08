@@ -1,0 +1,82 @@
+{
+  "udm_version": "0.0.8",
+  "event_id": "01940000-0000-7000-8000-000000000880",
+  "event_type": "ai_inference",
+  "source_id": "amr-001",
+  "source_type": "amr",
+  "captured_at": "2026-06-07T19:00:00Z",
+  "inference": {
+    "chunk_id": "chunk-000123",
+    "decision": "accepted",
+    "lease_id": "lease-0001",
+    "model": {
+      "identity": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "measured": false,
+      "stack": "lerobot",
+      "deployment": "so101-pick"
+    },
+    "instruction": {
+      "sha256": "1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a",
+      "text": "put the cube in the bowl",
+      "source": "operator"
+    },
+    "observation": {
+      "captured_at": "2026-12-08T10:00:00.100Z",
+      "state_sha256": "2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b",
+      "state_names": [
+        "shoulder_pan.pos",
+        "shoulder_lift.pos",
+        "elbow_flex.pos",
+        "wrist_flex.pos",
+        "wrist_roll.pos",
+        "gripper.pos"
+      ],
+      "frames": [
+        {
+          "camera": "front",
+          "sha256": "3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c",
+          "width": 640,
+          "height": 480,
+          "channels": 3,
+          "evidence_ref": "locker://incident-7/frames/3c3c.png"
+        }
+      ]
+    },
+    "chunk": {
+      "sha256": "5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+      "horizon": 10,
+      "interval_s": 0.05,
+      "action_names": [
+        "shoulder_pan.pos",
+        "shoulder_lift.pos",
+        "elbow_flex.pos",
+        "wrist_flex.pos",
+        "wrist_roll.pos",
+        "gripper.pos"
+      ],
+      "limits": {
+        "max_joint_speed_rps": 0.42
+      }
+    },
+    "timing": {
+      "inference_ms": 41.5,
+      "round_trip_ms": 48.0
+    }
+  },
+  "provenance": {
+    "signer": "tpm",
+    "algorithm": "es256",
+    "key_id": "5f1c5f1c5f1c5f1c5f1c5f1c5f1c5f1c5f1c5f1c5f1c5f1c5f1c5f1c5f1c5f1c",
+    "signed_at": "2026-06-07T19:00:00.250000+00:00",
+    "sequence_num": 42,
+    "boot_epoch": "0123456789abcdef0123456789abcdef",
+    "boot_counter": 7,
+    "agent_id": "agent-amr-001",
+    "device_attestation": {
+      "mode": "tpm",
+      "quote_id": "q-2026-06-07-001",
+      "quote_status": "verified"
+    },
+    "signature": "abababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababababab"
+  }
+}

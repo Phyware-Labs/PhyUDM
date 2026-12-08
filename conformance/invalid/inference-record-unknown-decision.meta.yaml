@@ -1,0 +1,5 @@
+purpose: Decisions come from a fixed list.
+expected_result: invalid
+schema_path: event.schema.json
+target_field_path: inference.decision
+expected_failure_keyword: enum

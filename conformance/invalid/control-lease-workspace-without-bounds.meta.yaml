@@ -1,0 +1,5 @@
+purpose: A workspace gives its min and max corners.
+expected_result: invalid
+schema_path: event.schema.json
+target_field_path: control.scope.workspace.min
+expected_failure_keyword: required

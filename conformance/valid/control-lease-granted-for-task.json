@@ -1,0 +1,54 @@
+{
+  "udm_version": "0.0.8",
+  "event_id": "01940000-0000-7000-8000-000000000845",
+  "event_type": "security_control_lease",
+  "source_id": "amr-001",
+  "source_type": "amr",
+  "captured_at": "2026-06-07T19:00:00Z",
+  "control": {
+    "kind": "granted",
+    "severity": "info",
+    "lease_id": "lease-0003",
+    "agent": {
+      "agent_id": "route-planner",
+      "key_id": "a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1",
+      "node": "/green_agent",
+      "code_sha256": "b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2",
+      "model_sha256": "c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3",
+      "measured": false
+    },
+    "expires_at": "2026-12-06T18:02:10Z",
+    "task": {
+      "instruction_sha256": "7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a",
+      "instruction": "put the cube in the bowl",
+      "source": "operator"
+    },
+    "scope": {
+      "topics": [
+        "/arm/joint_targets"
+      ],
+      "max_joint_speed_rps": 1.0,
+      "max_joint_accel_rps2": 6.0,
+      "max_tracking_error_rad": 0.2,
+      "joint_limits": {
+        "elbow_flex.pos": [
+          -0.5,
+          1.2
+        ]
+      },
+      "workspace": {
+        "frame": "base",
+        "min": [
+          0.0,
+          -0.05,
+          -0.2
+        ],
+        "max": [
+          0.3,
+          0.15,
+          0.2
+        ]
+      }
+    }
+  }
+}

@@ -1,5 +1,5 @@
 {
-  "udm_version": "0.0.7",
+  "udm_version": "0.0.8",
   "event_id": "01940000-0000-7000-8000-000000000430",
   "event_type": "safety_intervention",
   "source_id": "amr-001",
