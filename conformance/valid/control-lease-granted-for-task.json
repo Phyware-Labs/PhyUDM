@@ -22,6 +22,33 @@
       "instruction_sha256": "7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a7a",
       "instruction": "put the cube in the bowl",
       "source": "operator"
+    },
+    "scope": {
+      "topics": [
+        "/arm/joint_targets"
+      ],
+      "max_joint_speed_rps": 1.0,
+      "max_joint_accel_rps2": 6.0,
+      "max_tracking_error_rad": 0.2,
+      "joint_limits": {
+        "elbow_flex.pos": [
+          -0.5,
+          1.2
+        ]
+      },
+      "workspace": {
+        "frame": "base",
+        "min": [
+          0.0,
+          -0.05,
+          -0.2
+        ],
+        "max": [
+          0.3,
+          0.15,
+          0.2
+        ]
+      }
     }
   }
 }

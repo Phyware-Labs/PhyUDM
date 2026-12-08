@@ -26,11 +26,16 @@ once it reaches `v0.1.0`.
   `control` block (`instruction_sha256`, `instruction`, `task_id`,
   `source`): a lease can cover one model and one task, so every
   instruction change is a signed grant or denial.
+- **Arm bounds in the lease scope:** `max_joint_speed_rps`,
+  `max_joint_accel_rps2`, `joint_limits`, `workspace` (tool-point box in a
+  frame) and `max_tracking_error_rad` (commanded vs observed), with the
+  measured values an enforcement point reports against them.
 - **Schema v0.0.8** (`schemas/v0.0.8/`): the event type and the optional
   `inference` block. v0.0.3 to v0.0.7 are unchanged.
 - **Fixtures:** 3 valid and 5 invalid inference-record fixtures, a valid
-  `ai_inference` envelope, and a valid and an invalid control-lease task
-  fixture. The conformance suite, `make validate`, the `udm`
+  `ai_inference` envelope, a valid control-lease fixture with a task and arm
+  bounds, and invalid ones for a bad instruction digest and a workspace
+  without corners (188 total). The conformance suite, `make validate`, the `udm`
   CLI default and `udm-mcp` move to 0.0.8; the CLI still embeds 0.0.3 to
   0.0.7.
 

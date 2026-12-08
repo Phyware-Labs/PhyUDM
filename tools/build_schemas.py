@@ -1040,6 +1040,35 @@ def control_schema_fragment() -> dict[str, Any]:
             "max_yaw_rate_rps": f("Highest commanded turn rate allowed, rad/s.", minimum=0),
             "zones": arr(s(), "Zones the holder may operate in."),
             "duration_s": f("Lease lifetime before renewal, seconds.", exclusiveMinimum=0),
+            "max_joint_speed_rps": f("Highest commanded joint speed allowed, rad/s.", minimum=0),
+            "max_joint_accel_rps2": f(
+                "Highest commanded joint acceleration allowed, rad/s^2.", minimum=0
+            ),
+            "max_tracking_error_rad": f(
+                "How far the robot may be from its last commanded target (commanded vs "
+                "observed) before further chunks are refused, rad.",
+                minimum=0,
+            ),
+            "joint_limits": {
+                "type": "object",
+                "description": "Joint position bounds, {joint: [low, high]}, rad.",
+                "additionalProperties": {
+                    "type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2,
+                },
+            },
+            "workspace": {
+                "type": "object",
+                "description": "Cartesian bounds for the tool point, metres, in `frame`.",
+                "properties": {
+                    "frame": s(),
+                    "min": {"type": "array", "items": {"type": "number"},
+                            "minItems": 3, "maxItems": 3},
+                    "max": {"type": "array", "items": {"type": "number"},
+                            "minItems": 3, "maxItems": 3},
+                },
+                "required": ["min", "max"],
+                "additionalProperties": True,
+            },
         },
         "additionalProperties": True,
     }

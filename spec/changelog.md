@@ -19,7 +19,9 @@ spec text), see the root [`CHANGELOG.md`](../CHANGELOG.md).
   digests. See [Inference Records](./inference-records.md).
 
 - **Control leases:** an optional `task` in the `control` block (instruction
-  digest and text, task id, source) for instruction-aware leases.
+  digest and text, task id, source) for instruction-aware leases; arm bounds
+  in the scope (`max_joint_speed_rps`, `max_joint_accel_rps2`, `joint_limits`,
+  `workspace`, `max_tracking_error_rad`).
 
 ### Version 0.0.7 (December 6, 2026)
 
