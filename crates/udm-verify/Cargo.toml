@@ -16,7 +16,11 @@ chrono = { workspace = true }
 hmac = "0.12"
 p256 = { version = "0.13", default-features = false, features = ["ecdsa", "pem", "std"] }
 serde = { workspace = true }
-serde_json = { workspace = true }
+# float_roundtrip: parse floats exactly. Without it serde_json can land one
+# ulp off for 17-digit values (16% of a real robot's telemetry), so a
+# verifier built on its own (the `udm` CLI) recomputed different canonical
+# JSON than the producer signed and reported intact events as tampered.
+serde_json = { workspace = true, features = ["float_roundtrip"] }
 sha2 = "0.10"
 thiserror = { workspace = true }
 
