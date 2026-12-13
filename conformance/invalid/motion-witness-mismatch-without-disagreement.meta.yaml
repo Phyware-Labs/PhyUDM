@@ -1,0 +1,5 @@
+purpose: A mismatch says what disagreed and by how much.
+expected_result: invalid
+schema_path: event.schema.json
+target_field_path: witness.disagreement
+expected_failure_keyword: required

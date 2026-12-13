@@ -12,10 +12,12 @@ use serde_json::Value;
 use crate::{CliError, CliResult};
 
 /// Default schema version when none is specified on the command line.
-pub const DEFAULT_VERSION: &str = "0.0.8";
+pub const DEFAULT_VERSION: &str = "0.0.9";
 
 /// All schema versions the CLI knows about.
-pub const KNOWN_VERSIONS: &[&str] = &["0.0.3", "0.0.4", "0.0.5", "0.0.6", "0.0.7", "0.0.8"];
+pub const KNOWN_VERSIONS: &[&str] = &[
+    "0.0.3", "0.0.4", "0.0.5", "0.0.6", "0.0.7", "0.0.8", "0.0.9",
+];
 
 /// Comma-separated list of [`KNOWN_VERSIONS`] (used in error messages).
 pub fn supported_versions_csv() -> String {
@@ -96,6 +98,7 @@ const V005: Embedded = embed_version!("0.0.5", "v0.0.5");
 const V006: Embedded = embed_version!("0.0.6", "v0.0.6");
 const V007: Embedded = embed_version!("0.0.7", "v0.0.7");
 const V008: Embedded = embed_version!("0.0.8", "v0.0.8");
+const V009: Embedded = embed_version!("0.0.9", "v0.0.9");
 
 /// Bundle of every artifact for one schema version, materialised as
 /// `serde_json::Value` for further processing.
@@ -163,6 +166,7 @@ pub fn load_version(version: &str) -> CliResult<SchemaBundle> {
         "0.0.6" => Ok(load(&V006)),
         "0.0.7" => Ok(load(&V007)),
         "0.0.8" => Ok(load(&V008)),
+        "0.0.9" => Ok(load(&V009)),
         other => Err(CliError::UnknownSchemaVersion(other.to_owned())),
     }
 }
@@ -271,7 +275,26 @@ mod tests {
         // v0.0.7 stays as published.
         let v007 = load_version("0.0.7").unwrap();
         assert!(v007.event["properties"].get("inference").is_none());
-        assert_eq!(DEFAULT_VERSION, "0.0.8");
+    }
+
+    #[test]
+    fn v009_adds_motion_witness() {
+        let bundle = load_version("0.0.9").unwrap();
+        assert_eq!(bundle.version, "0.0.9");
+        let witness = &bundle.event["properties"]["witness"];
+        assert!(witness["properties"]["kind"]["enum"]
+            .as_array()
+            .unwrap()
+            .contains(&"motion_mismatch".into()));
+        let event_types = &bundle.envelope["properties"]["event_type"]["enum"];
+        assert!(event_types
+            .as_array()
+            .unwrap()
+            .contains(&"security_motion_witness".into()));
+        // v0.0.8 stays as published.
+        let v008 = load_version("0.0.8").unwrap();
+        assert!(v008.event["properties"].get("witness").is_none());
+        assert_eq!(DEFAULT_VERSION, "0.0.9");
     }
 
     #[test]

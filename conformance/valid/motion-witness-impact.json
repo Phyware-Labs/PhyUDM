@@ -1,0 +1,30 @@
+{
+  "udm_version": "0.0.9",
+  "event_id": "01940000-0000-7000-8000-000000000902",
+  "event_type": "security_motion_witness",
+  "source_id": "amr-001",
+  "source_type": "amr",
+  "captured_at": "2026-06-07T19:00:00Z",
+  "witness": {
+    "kind": "impact",
+    "window": {
+      "start": "2026-12-12T10:01:10.000Z",
+      "end": "2026-12-12T10:01:10.050Z"
+    },
+    "sensor": {
+      "model": "ICM-42688-P",
+      "rate_hz": 200,
+      "range_g": 16,
+      "frame": "base_link"
+    },
+    "measured": {
+      "accel_peak_mps2": 33.3,
+      "stationary": false
+    },
+    "impact": {
+      "peak_g": 3.4,
+      "matched": true,
+      "matched_event_type": "bumper_pressed"
+    }
+  }
+}

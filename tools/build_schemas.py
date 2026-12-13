@@ -31,7 +31,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-VERSION = "0.0.8"
+VERSION = "0.0.9"
 SCHEMA_HOST = "https://schemas.phyudm.org"
 BASE_ID = f"{SCHEMA_HOST}/v{VERSION}"
 DRAFT = "https://json-schema.org/draft/2020-12/schema"
@@ -59,6 +59,7 @@ ENUMS: dict[str, list[str]] = {
         "safety_intervention",
         "security_control_lease",
         "ai_inference",
+        "security_motion_witness",
         "error", "custom",
     ],
     "SourceType": [
@@ -1252,6 +1253,113 @@ def inference_schema_fragment() -> dict[str, Any]:
     }
 
 
+WITNESS_KINDS = ["summary", "motion_mismatch", "motion_during_stop", "impact", "tau_decoupled"]
+
+
+def witness_schema_fragment() -> dict[str, Any]:
+    """Payload of security_motion_witness events (spec/motion-witness.md)."""
+    def when(kinds: list[str], required: list[str]) -> dict[str, Any]:
+        cond: dict[str, Any] = {"const": kinds[0]} if len(kinds) == 1 else {"enum": kinds}
+        return {
+            "if": {"properties": {"kind": cond}, "required": ["kind"]},
+            "then": {"required": required},
+        }
+
+    return {
+        "type": "object",
+        "description": (
+            "The trusted unit (TAU) on the robot measures motion with its own IMU, independent "
+            "of the robot's computer, and cross-checks it against what the robot reports; see "
+            "spec/motion-witness.md."
+        ),
+        "properties": {
+            "kind": {
+                "type": "string",
+                "enum": WITNESS_KINDS,
+                "description": "What this witness event records.",
+            },
+            "window": {
+                "type": "object",
+                "description": "The time span the measurement covers.",
+                "properties": {
+                    "start": dt("Start of the window."),
+                    "end": dt("End of the window."),
+                },
+                "required": ["start", "end"],
+                "additionalProperties": True,
+            },
+            "sensor": {
+                "type": "object",
+                "description": "The TAU's own IMU.",
+                "properties": {
+                    "model": s("IMU part, e.g. 'ICM-42688-P'."),
+                    "rate_hz": f("Sample rate.", exclusiveMinimum=0),
+                    "range_g": f("Accelerometer full-scale range.", exclusiveMinimum=0),
+                    "frame": s("Frame the measurements are expressed in, e.g. 'base_link'."),
+                },
+                "additionalProperties": True,
+            },
+            "measured": {
+                "type": "object",
+                "description": "What the TAU's IMU measured over the window.",
+                "properties": {
+                    "yaw_rate_rps": f("Yaw rate, rad/s."),
+                    "accel_mean_mps2": f("Mean horizontal acceleration magnitude, m/s^2.", minimum=0),
+                    "accel_peak_mps2": f("Peak acceleration magnitude, m/s^2.", minimum=0),
+                    "vibration_rms_mps2": f("RMS vibration, m/s^2.", minimum=0),
+                    "stationary": b("True when the IMU saw no motion."),
+                    "tilt_deg": f("Tilt from level, degrees."),
+                },
+                "additionalProperties": True,
+            },
+            "reported": {
+                "type": "object",
+                "description": "What the robot's computer reported or commanded over the window.",
+                "properties": {
+                    "source": s("Where the report came from, e.g. '/odom', '/cmd_vel'."),
+                    "yaw_rate_rps": f("Reported or commanded yaw rate, rad/s."),
+                    "speed_mps": f("Reported or commanded speed, m/s.", minimum=0),
+                    "stationary": b("True when the robot reported no motion."),
+                    "stop_active": b("True when a stop (protective or emergency) was in force."),
+                },
+                "additionalProperties": True,
+            },
+            "disagreement": {
+                "type": "object",
+                "description": "How far measured and reported differed.",
+                "properties": {
+                    "metric": s("What was compared, e.g. 'yaw_rate_rps'."),
+                    "value": f("The difference."),
+                    "threshold": f("The threshold it crossed.", minimum=0),
+                    "duration_s": f("How long it stayed over the threshold.", minimum=0),
+                },
+                "required": ["metric", "value", "threshold"],
+                "additionalProperties": True,
+            },
+            "impact": {
+                "type": "object",
+                "description": "An acceleration spike the TAU measured.",
+                "properties": {
+                    "peak_g": f("Peak acceleration, g.", minimum=0),
+                    "matched": b("True when the robot reported a matching event."),
+                    "matched_event_type": s("Event type of the matching report, e.g. a bumper event."),
+                },
+                "required": ["peak_g"],
+                "additionalProperties": True,
+            },
+            "time_offset_s": f("Estimated TAU-to-robot clock offset."),
+            "reason": s("Human-readable explanation."),
+        },
+        "required": ["kind", "window"],
+        "allOf": [
+            when(["motion_mismatch", "motion_during_stop"], ["measured", "reported", "disagreement"]),
+            when(["impact"], ["impact"]),
+            when(["summary"], ["measured"]),
+        ],
+        "additionalProperties": True,
+    }
+
+
 def heartbeat_schema_fragment() -> dict[str, Any]:
     """Liveness payload of `system_heartbeat` events."""
     return {
@@ -1292,6 +1400,7 @@ def event_schema() -> dict[str, Any]:
             "ros_graph": ros_graph_schema_fragment(),
             "control": control_schema_fragment(),
             "inference": inference_schema_fragment(),
+            "witness": witness_schema_fragment(),
             "extensions": {
                 "type": "object",
                 "description": (

@@ -8,6 +8,16 @@ spec text), see the root [`CHANGELOG.md`](../CHANGELOG.md).
 
 ### Unreleased
 
+### Version 0.0.9 (December 12, 2026)
+
+**Motion witness:**
+- **Event type:** `security.motion_witness`, with a `witness` block: the
+  trusted unit's own IMU measures motion, independent of the robot's computer,
+  and cross-checks it against what the robot reports. The kind (`summary`,
+  `motion_mismatch`, `motion_during_stop`, `impact`, `tau_decoupled`), the
+  window, the sensor, what was measured and what was reported, the
+  disagreement, the impact and the clock offset. See [Motion Witness](./motion-witness.md).
+
 ### Version 0.0.8 (December 8, 2026)
 
 **Inference records:**

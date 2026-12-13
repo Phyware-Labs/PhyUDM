@@ -24,7 +24,7 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CONFORMANCE_DIR = REPO_ROOT / "conformance"
-SCHEMA_VERSION = "0.0.8"
+SCHEMA_VERSION = "0.0.9"
 
 EVENT_SCHEMA = "event.schema.json"
 DOMAIN_SCHEMA_TEMPLATE = "domains/{slug}.schema.json"
@@ -283,6 +283,7 @@ def emit_valid_minimal() -> int:
         "safety_intervention",
         "security_control_lease",
         "ai_inference",
+        "security_motion_witness",
     ]
     for et in event_types:
         count += 1
@@ -930,6 +931,102 @@ def emit_invalid_inference_records() -> int:
     return len(cases)
 
 
+# Motion witness (spec/motion-witness.md).
+WITNESS_SENSOR: dict[str, Any] = {
+    "model": "ICM-42688-P", "rate_hz": 200, "range_g": 16, "frame": "base_link",
+}
+
+
+def _witness_event(n: int, witness: dict[str, Any]) -> dict[str, Any]:
+    out = _bump_event_id(BASE_ENVELOPE, n)
+    out["event_type"] = "security_motion_witness"
+    out["witness"] = witness
+    return out
+
+
+def _window(start: str, end: str) -> dict[str, str]:
+    return {"start": start, "end": end}
+
+
+WITNESS_MISMATCH: dict[str, Any] = {
+    "kind": "motion_mismatch",
+    "window": _window("2026-12-12T10:00:04.000Z", "2026-12-12T10:00:06.000Z"),
+    "sensor": WITNESS_SENSOR,
+    "measured": {"yaw_rate_rps": 0.6, "accel_mean_mps2": 0.18, "accel_peak_mps2": 0.42,
+                 "vibration_rms_mps2": 0.09, "stationary": False},
+    "reported": {"source": "/odom", "yaw_rate_rps": 0.0, "speed_mps": 0.0, "stationary": True},
+    "disagreement": {"metric": "yaw_rate_rps", "value": 0.6, "threshold": 0.15,
+                     "duration_s": 2.0},
+    "time_offset_s": 0.012,
+    "reason": "the TAU measured a turn while /odom reported the robot stationary",
+}
+
+
+def emit_valid_motion_witness() -> int:
+    folder = CONFORMANCE_DIR / "valid"
+    cases = [
+        ("motion-witness-summary", _witness_event(900, {
+            "kind": "summary",
+            "window": _window("2026-12-12T10:00:00.000Z", "2026-12-12T10:00:01.000Z"),
+            "sensor": WITNESS_SENSOR,
+            "measured": {"yaw_rate_rps": 0.02, "accel_mean_mps2": 0.11, "accel_peak_mps2": 0.35,
+                         "vibration_rms_mps2": 0.05, "stationary": False, "tilt_deg": 1.2},
+            "reported": {"source": "/odom", "yaw_rate_rps": 0.02, "speed_mps": 0.3,
+                         "stationary": False, "stop_active": False},
+            "time_offset_s": 0.012,
+        }), "A 1 Hz summary of what the TAU's IMU measured, beside what the robot reported."),
+        ("motion-witness-motion-mismatch", {
+            **_witness_event(901, WITNESS_MISMATCH),
+            "provenance": deepcopy(ES256_PROVENANCE),
+        }, "The robot reports stationary on /odom while the TAU measures a 0.6 rad/s turn."),
+        ("motion-witness-impact", _witness_event(902, {
+            "kind": "impact",
+            "window": _window("2026-12-12T10:01:10.000Z", "2026-12-12T10:01:10.050Z"),
+            "sensor": WITNESS_SENSOR,
+            "measured": {"accel_peak_mps2": 33.3, "stationary": False},
+            "impact": {"peak_g": 3.4, "matched": True, "matched_event_type": "bumper_pressed"},
+        }), "An impact the TAU measured, matched to the robot's bumper event."),
+    ]
+    for name, payload, purpose in cases:
+        _write_pair(folder, name, payload, {
+            "purpose": purpose,
+            "expected_result": "valid",
+            "schema_path": EVENT_SCHEMA,
+        })
+    return len(cases)
+
+
+def emit_invalid_motion_witness() -> int:
+    folder = CONFORMANCE_DIR / "invalid"
+    no_disagreement = {k: v for k, v in WITNESS_MISMATCH.items() if k != "disagreement"}
+    impact_window = _window("2026-12-12T10:01:10.000Z", "2026-12-12T10:01:10.050Z")
+    cases = [
+        ("motion-witness-unknown-kind",
+         _witness_event(910, {**WITNESS_MISMATCH, "kind": "teleport"}),
+         "Kinds come from a fixed list.", "witness.kind", "enum"),
+        ("motion-witness-mismatch-without-disagreement",
+         _witness_event(911, no_disagreement),
+         "A mismatch says what disagreed and by how much.", "witness.disagreement", "required"),
+        ("motion-witness-impact-without-impact",
+         _witness_event(912, {"kind": "impact", "window": impact_window,
+                              "measured": {"accel_peak_mps2": 33.3}}),
+         "An impact carries the impact block.", "witness.impact", "required"),
+        ("motion-witness-negative-peak-g",
+         _witness_event(913, {"kind": "impact", "window": impact_window,
+                              "impact": {"peak_g": -3.4}}),
+         "Peak acceleration is a magnitude.", "witness.impact.peak_g", "minimum"),
+    ]
+    for name, payload, purpose, target, keyword in cases:
+        _write_pair(folder, name, payload, {
+            "purpose": purpose,
+            "expected_result": "invalid",
+            "schema_path": EVENT_SCHEMA,
+            "target_field_path": target,
+            "expected_failure_keyword": keyword,
+        })
+    return len(cases)
+
+
 # Safety interventions (spec/safety-interventions.md).
 COLLISION_MONITOR: dict[str, Any] = {
     "monitor_id": "nav2-collision-monitor",
@@ -1506,6 +1603,7 @@ def main() -> None:
         "valid_safety_interventions": emit_valid_safety_interventions(),
         "valid_control_leases": emit_valid_control_leases(),
         "valid_inference_records": emit_valid_inference_records(),
+        "valid_motion_witness": emit_valid_motion_witness(),
         "invalid_envelope": emit_invalid_envelope(),
         "invalid_domain": emit_invalid_domain(),
         "invalid_provenance": emit_invalid_provenance(),
@@ -1513,6 +1611,7 @@ def main() -> None:
         "invalid_safety_interventions": emit_invalid_safety_interventions(),
         "invalid_control_leases": emit_invalid_control_leases(),
         "invalid_inference_records": emit_invalid_inference_records(),
+        "invalid_motion_witness": emit_invalid_motion_witness(),
         "edge": emit_edge(),
         "legacy": emit_legacy(),
     }
