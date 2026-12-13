@@ -1,0 +1,5 @@
+purpose: A count of missing records is not negative.
+expected_result: invalid
+schema_path: event.schema.json
+target_field_path: witness.integrity.missing_records
+expected_failure_keyword: minimum

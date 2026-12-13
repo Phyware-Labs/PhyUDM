@@ -1,0 +1,29 @@
+{
+  "udm_version": "0.0.10",
+  "event_id": "01940000-0000-7000-8000-000000000922",
+  "event_type": "security_motion_witness",
+  "source_id": "amr-001",
+  "source_type": "amr",
+  "captured_at": "2026-06-07T19:00:00Z",
+  "witness": {
+    "kind": "record_gap",
+    "window": {
+      "start": "2026-12-13T10:00:04.000Z",
+      "end": "2026-12-13T10:00:05.000Z"
+    },
+    "sensor": {
+      "type": "controller_record",
+      "source": "phytau_lease_controller",
+      "model": "controller record",
+      "frame": "joint"
+    },
+    "integrity": {
+      "missing_records": 100,
+      "first_missing_seq": 4100,
+      "last_missing_seq": 4199,
+      "gaps": 1,
+      "dropped_by_source": 100,
+      "unsent_by_source": 0
+    }
+  }
+}

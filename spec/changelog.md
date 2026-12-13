@@ -8,6 +8,19 @@ spec text), see the root [`CHANGELOG.md`](../CHANGELOG.md).
 
 ### Unreleased
 
+### Version 0.0.10 (December 13, 2026)
+
+**Witness sources:**
+- **Beyond the IMU:** `witness.sensor.type` names the witness source (`imu`,
+  `controller_record`, `fieldbus`) and `sensor.source` the instance. A
+  controller record (what the motor controller read from the hardware and
+  wrote to it, sent to the trusted unit around the middleware) compares
+  joint positions: `measured`/`reported` gain `joint` and `position_rad`.
+- **Stream integrity:** kinds `record_integrity`, `record_gap` and
+  `source_silent`, with an `integrity` block (reason, session, missing
+  records and their range, gaps, what the source says it dropped or could
+  not send, silence). See [Motion Witness](./motion-witness.md).
+
 ### Version 0.0.9 (December 12, 2026)
 
 **Motion witness:**
