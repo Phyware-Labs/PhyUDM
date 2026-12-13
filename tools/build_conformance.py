@@ -24,7 +24,7 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CONFORMANCE_DIR = REPO_ROOT / "conformance"
-SCHEMA_VERSION = "0.0.9"
+SCHEMA_VERSION = "0.0.10"
 
 EVENT_SCHEMA = "event.schema.json"
 DOMAIN_SCHEMA_TEMPLATE = "domains/{slug}.schema.json"
@@ -1027,6 +1027,92 @@ def emit_invalid_motion_witness() -> int:
     return len(cases)
 
 
+# Witness sources beyond the TAU's IMU (v0.0.10): a controller record sent to
+# the TAU around the robot's middleware, and the integrity of a source's stream.
+CONTROLLER_RECORD: dict[str, Any] = {
+    "type": "controller_record", "source": "phytau_lease_controller",
+    "model": "controller record", "frame": "joint",
+}
+RECORD_WINDOW = _window("2026-12-13T10:00:04.000Z", "2026-12-13T10:00:05.000Z")
+
+
+def emit_valid_witness_sources() -> int:
+    folder = CONFORMANCE_DIR / "valid"
+    cases = [
+        ("witness-controller-record-mismatch", _witness_event(920, {
+            "kind": "motion_mismatch",
+            "window": RECORD_WINDOW,
+            "sensor": CONTROLLER_RECORD,
+            "measured": {"joint": "shoulder", "position_rad": 0.9973},
+            "reported": {"source": "/joint_states", "joint": "shoulder", "position_rad": 1.1973},
+            "disagreement": {"metric": "joint_position_rad", "value": 0.2, "threshold": 0.01,
+                             "duration_s": 1.0},
+            "reason": "/joint_states reports the shoulder 0.2 rad from what the controller read "
+                      "from the hardware",
+        }), "The controller's own reading of a joint disagrees with /joint_states."),
+        ("witness-record-integrity", _witness_event(921, {
+            "kind": "record_integrity",
+            "window": _window("2026-12-13T10:00:06.000Z", "2026-12-13T10:00:06.000Z"),
+            "sensor": CONTROLLER_RECORD,
+            "integrity": {"reason": "frame does not verify", "session": "415e8024"},
+        }), "A frame of the controller record failed verification; the stream was cut."),
+        ("witness-record-gap", _witness_event(922, {
+            "kind": "record_gap",
+            "window": RECORD_WINDOW,
+            "sensor": CONTROLLER_RECORD,
+            "integrity": {"missing_records": 100, "first_missing_seq": 4100,
+                          "last_missing_seq": 4199, "gaps": 1, "dropped_by_source": 100,
+                          "unsent_by_source": 0},
+        }), "Records missing from the controller record, which says it dropped them."),
+        ("witness-source-silent", _witness_event(923, {
+            "kind": "source_silent",
+            "window": _window("2026-12-13T10:00:00.000Z", "2026-12-13T10:00:05.000Z"),
+            "sensor": CONTROLLER_RECORD,
+            "integrity": {"silent_s": 5.0},
+            "reason": "no controller record for 5 s",
+        }), "A witness source stopped sending."),
+    ]
+    for name, payload, purpose in cases:
+        _write_pair(folder, name, payload, {
+            "purpose": purpose,
+            "expected_result": "valid",
+            "schema_path": EVENT_SCHEMA,
+        })
+    return len(cases)
+
+
+def emit_invalid_witness_sources() -> int:
+    folder = CONFORMANCE_DIR / "invalid"
+    cases = [
+        ("witness-record-integrity-without-reason",
+         _witness_event(930, {"kind": "record_integrity", "window": RECORD_WINDOW,
+                              "integrity": {"session": "415e8024"}}),
+         "An integrity failure says why.", "witness.integrity.reason", "required"),
+        ("witness-record-gap-without-count",
+         _witness_event(931, {"kind": "record_gap", "window": RECORD_WINDOW,
+                              "integrity": {"gaps": 1}}),
+         "A gap says how many records are missing.", "witness.integrity.missing_records",
+         "required"),
+        ("witness-record-gap-negative-count",
+         _witness_event(932, {"kind": "record_gap", "window": RECORD_WINDOW,
+                              "integrity": {"missing_records": -1}}),
+         "A count of missing records is not negative.", "witness.integrity.missing_records",
+         "minimum"),
+        ("witness-source-silent-without-integrity",
+         _witness_event(933, {"kind": "source_silent", "window": RECORD_WINDOW}),
+         "A silent source says for how long.", "witness.integrity", "required"),
+    ]
+    for name, payload, purpose, target, keyword in cases:
+        _write_pair(folder, name, payload, {
+            "purpose": purpose,
+            "expected_result": "invalid",
+            "schema_path": EVENT_SCHEMA,
+            "target_field_path": target,
+            "expected_failure_keyword": keyword,
+        })
+    return len(cases)
+
+
 # Safety interventions (spec/safety-interventions.md).
 COLLISION_MONITOR: dict[str, Any] = {
     "monitor_id": "nav2-collision-monitor",
@@ -1604,6 +1690,7 @@ def main() -> None:
         "valid_control_leases": emit_valid_control_leases(),
         "valid_inference_records": emit_valid_inference_records(),
         "valid_motion_witness": emit_valid_motion_witness(),
+        "valid_witness_sources": emit_valid_witness_sources(),
         "invalid_envelope": emit_invalid_envelope(),
         "invalid_domain": emit_invalid_domain(),
         "invalid_provenance": emit_invalid_provenance(),
@@ -1612,6 +1699,7 @@ def main() -> None:
         "invalid_control_leases": emit_invalid_control_leases(),
         "invalid_inference_records": emit_invalid_inference_records(),
         "invalid_motion_witness": emit_invalid_motion_witness(),
+        "invalid_witness_sources": emit_invalid_witness_sources(),
         "edge": emit_edge(),
         "legacy": emit_legacy(),
     }

@@ -1,0 +1,5 @@
+purpose: A silent source says for how long.
+expected_result: invalid
+schema_path: event.schema.json
+target_field_path: witness.integrity
+expected_failure_keyword: required

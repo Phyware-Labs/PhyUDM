@@ -12,11 +12,11 @@ use serde_json::Value;
 use crate::{CliError, CliResult};
 
 /// Default schema version when none is specified on the command line.
-pub const DEFAULT_VERSION: &str = "0.0.9";
+pub const DEFAULT_VERSION: &str = "0.0.10";
 
 /// All schema versions the CLI knows about.
 pub const KNOWN_VERSIONS: &[&str] = &[
-    "0.0.3", "0.0.4", "0.0.5", "0.0.6", "0.0.7", "0.0.8", "0.0.9",
+    "0.0.3", "0.0.4", "0.0.5", "0.0.6", "0.0.7", "0.0.8", "0.0.9", "0.0.10",
 ];
 
 /// Comma-separated list of [`KNOWN_VERSIONS`] (used in error messages).
@@ -99,6 +99,7 @@ const V006: Embedded = embed_version!("0.0.6", "v0.0.6");
 const V007: Embedded = embed_version!("0.0.7", "v0.0.7");
 const V008: Embedded = embed_version!("0.0.8", "v0.0.8");
 const V009: Embedded = embed_version!("0.0.9", "v0.0.9");
+const V0010: Embedded = embed_version!("0.0.10", "v0.0.10");
 
 /// Bundle of every artifact for one schema version, materialised as
 /// `serde_json::Value` for further processing.
@@ -167,6 +168,7 @@ pub fn load_version(version: &str) -> CliResult<SchemaBundle> {
         "0.0.7" => Ok(load(&V007)),
         "0.0.8" => Ok(load(&V008)),
         "0.0.9" => Ok(load(&V009)),
+        "0.0.10" => Ok(load(&V0010)),
         other => Err(CliError::UnknownSchemaVersion(other.to_owned())),
     }
 }
@@ -294,7 +296,26 @@ mod tests {
         // v0.0.8 stays as published.
         let v008 = load_version("0.0.8").unwrap();
         assert!(v008.event["properties"].get("witness").is_none());
-        assert_eq!(DEFAULT_VERSION, "0.0.9");
+    }
+
+    #[test]
+    fn v0010_adds_witness_sources_and_integrity() {
+        let bundle = load_version("0.0.10").unwrap();
+        assert_eq!(bundle.version, "0.0.10");
+        let witness = &bundle.event["properties"]["witness"];
+        let kinds = witness["properties"]["kind"]["enum"].as_array().unwrap();
+        for kind in ["record_integrity", "record_gap", "source_silent"] {
+            assert!(kinds.contains(&kind.into()), "{kind}");
+        }
+        assert!(witness["properties"].get("integrity").is_some());
+        // v0.0.9 stays as published.
+        let v009 = load_version("0.0.9").unwrap();
+        let v009_kinds = v009.event["properties"]["witness"]["properties"]["kind"]["enum"]
+            .as_array()
+            .unwrap()
+            .clone();
+        assert!(!v009_kinds.contains(&"record_gap".into()));
+        assert_eq!(DEFAULT_VERSION, "0.0.10");
     }
 
     #[test]

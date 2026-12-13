@@ -9,6 +9,34 @@ once it reaches `v0.1.0`.
 
 ## [Unreleased]
 
+## [0.0.10] — 2026-12-13
+
+### Added — witness sources and stream integrity
+
+- **`spec/motion-witness.md`** (also in `spec/udm-spec.md`): witness sources
+  beyond the trusted unit's IMU. `witness.sensor.type` (`imu`,
+  `controller_record`, `fieldbus`; absent means `imu`) and `sensor.source`
+  name the source. A controller record, what the motor controller read from
+  the hardware and wrote to it each cycle, sent to the trusted unit around the
+  robot's middleware, is compared joint by joint: `measured` and `reported`
+  gain `joint` and `position_rad`, and `reported.source` may be
+  `/joint_states`.
+- **Stream integrity:** kinds `record_integrity` (a source's data failed
+  verification), `record_gap` (records missing) and `source_silent` (a source
+  stopped), with an `integrity` block: `reason`, `session`,
+  `missing_records`, `first_missing_seq`, `last_missing_seq`, `gaps`,
+  `dropped_by_source`, `unsent_by_source`, `silent_s`. Recommended
+  severities, and the guidance that a source drops and counts rather than
+  waiting on the trusted unit.
+- **Schema v0.0.10** (`schemas/v0.0.10/`). v0.0.3 to v0.0.9 are unchanged.
+- **Fixtures:** 4 valid and 4 invalid witness-source fixtures (204 total).
+  The conformance suite, `make validate`, the `udm` CLI default and `udm-mcp`
+  move to 0.0.10; the CLI still embeds 0.0.3 to 0.0.9.
+
+### Changed
+
+- The Rust crates move from 0.0.9 to 0.0.10.
+
 ## [0.0.9] — 2026-12-12
 
 ### Added — motion witness

@@ -31,7 +31,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-VERSION = "0.0.9"
+VERSION = "0.0.10"
 SCHEMA_HOST = "https://schemas.phyudm.org"
 BASE_ID = f"{SCHEMA_HOST}/v{VERSION}"
 DRAFT = "https://json-schema.org/draft/2020-12/schema"
@@ -1253,24 +1253,32 @@ def inference_schema_fragment() -> dict[str, Any]:
     }
 
 
-WITNESS_KINDS = ["summary", "motion_mismatch", "motion_during_stop", "impact", "tau_decoupled"]
+WITNESS_KINDS = [
+    "summary", "motion_mismatch", "motion_during_stop", "impact", "tau_decoupled",
+    "record_integrity", "record_gap", "source_silent",
+]
 
 
 def witness_schema_fragment() -> dict[str, Any]:
     """Payload of security_motion_witness events (spec/motion-witness.md)."""
-    def when(kinds: list[str], required: list[str]) -> dict[str, Any]:
+    def when(kinds: list[str], required: list[str],
+             nested: dict[str, list[str]] | None = None) -> dict[str, Any]:
         cond: dict[str, Any] = {"const": kinds[0]} if len(kinds) == 1 else {"enum": kinds}
+        then: dict[str, Any] = {"required": required}
+        if nested:
+            then["properties"] = {k: {"required": v} for k, v in nested.items()}
         return {
             "if": {"properties": {"kind": cond}, "required": ["kind"]},
-            "then": {"required": required},
+            "then": then,
         }
 
     return {
         "type": "object",
         "description": (
-            "The trusted unit (TAU) on the robot measures motion with its own IMU, independent "
-            "of the robot's computer, and cross-checks it against what the robot reports; see "
-            "spec/motion-witness.md."
+            "The trusted unit (TAU) on the robot cross-checks what the robot reports against a "
+            "witness source the robot's computer does not control: its own IMU, a record sent "
+            "to it around the robot's middleware (e.g. by the motor controller), or a tap on the "
+            "robot's fieldbus; see spec/motion-witness.md."
         ),
         "properties": {
             "kind": {
@@ -1290,9 +1298,14 @@ def witness_schema_fragment() -> dict[str, Any]:
             },
             "sensor": {
                 "type": "object",
-                "description": "The TAU's own IMU.",
+                "description": "The witness source: the TAU's IMU, a controller record, a bus tap.",
                 "properties": {
-                    "model": s("IMU part, e.g. 'ICM-42688-P'."),
+                    "type": s(
+                        "Kind of witness source, e.g. 'imu', 'controller_record', 'fieldbus'; "
+                        "absent means 'imu'."
+                    ),
+                    "source": s("Which instance, e.g. the controller's name or the bus interface."),
+                    "model": s("Part or producer, e.g. 'ICM-42688-P', 'controller record'."),
                     "rate_hz": f("Sample rate.", exclusiveMinimum=0),
                     "range_g": f("Accelerometer full-scale range.", exclusiveMinimum=0),
                     "frame": s("Frame the measurements are expressed in, e.g. 'base_link'."),
@@ -1301,8 +1314,10 @@ def witness_schema_fragment() -> dict[str, Any]:
             },
             "measured": {
                 "type": "object",
-                "description": "What the TAU's IMU measured over the window.",
+                "description": "What the witness source measured over the window.",
                 "properties": {
+                    "joint": s("Joint the measurement is for (joint-level sources)."),
+                    "position_rad": f("Joint position, rad."),
                     "yaw_rate_rps": f("Yaw rate, rad/s."),
                     "accel_mean_mps2": f(
                         "Mean linear acceleration magnitude with gravity removed, m/s^2.",
@@ -1322,7 +1337,11 @@ def witness_schema_fragment() -> dict[str, Any]:
                 "type": "object",
                 "description": "What the robot's computer reported or commanded over the window.",
                 "properties": {
-                    "source": s("Where the report came from, e.g. '/odom', '/cmd_vel'."),
+                    "source": s(
+                        "Where the report came from, e.g. '/odom', '/cmd_vel', '/joint_states'."
+                    ),
+                    "joint": s("Joint the report is for."),
+                    "position_rad": f("Reported joint position, rad."),
                     "yaw_rate_rps": f("Reported or commanded yaw rate, rad/s."),
                     "speed_mps": f("Reported or commanded speed, m/s.", minimum=0),
                     "stationary": b("True when the robot reported no motion."),
@@ -1353,6 +1372,32 @@ def witness_schema_fragment() -> dict[str, Any]:
                 "required": ["peak_g"],
                 "additionalProperties": True,
             },
+            "integrity": {
+                "type": "object",
+                "description": (
+                    "The state of a witness source's own stream: whether it verified, what is "
+                    "missing, how long it has been silent."
+                ),
+                "properties": {
+                    "reason": s("Why the stream failed verification, e.g. 'frame does not verify'."),
+                    "session": s("Which connection or session of the source, e.g. its nonce."),
+                    "missing_records": i("Records absent from the stream.", minimum=0),
+                    "first_missing_seq": i("First missing sequence number.", minimum=0),
+                    "last_missing_seq": i("Last missing sequence number.", minimum=0),
+                    "gaps": i("Separate runs of missing records.", minimum=0),
+                    "dropped_by_source": i(
+                        "Records the source reports it could not hand off (e.g. a full buffer), "
+                        "cumulative for the session.",
+                        minimum=0,
+                    ),
+                    "unsent_by_source": i(
+                        "Records the source reports it could not send, cumulative for the session.",
+                        minimum=0,
+                    ),
+                    "silent_s": f("How long the source has sent nothing.", minimum=0),
+                },
+                "additionalProperties": True,
+            },
             "time_offset_s": f("Estimated TAU-to-robot clock offset."),
             "reason": s("Human-readable explanation."),
         },
@@ -1361,6 +1406,9 @@ def witness_schema_fragment() -> dict[str, Any]:
             when(["motion_mismatch", "motion_during_stop"], ["measured", "reported", "disagreement"]),
             when(["impact"], ["impact"]),
             when(["summary"], ["measured"]),
+            when(["record_integrity"], ["integrity"], {"integrity": ["reason"]}),
+            when(["record_gap"], ["integrity"], {"integrity": ["missing_records"]}),
+            when(["source_silent"], ["integrity"], {"integrity": ["silent_s"]}),
         ],
         "additionalProperties": True,
     }
