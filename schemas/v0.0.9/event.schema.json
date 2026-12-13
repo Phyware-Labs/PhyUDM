@@ -1097,12 +1097,12 @@
             },
             "accel_mean_mps2": {
               "type": "number",
-              "description": "Mean horizontal acceleration magnitude, m/s^2.",
+              "description": "Mean linear acceleration magnitude with gravity removed, m/s^2.",
               "minimum": 0
             },
             "accel_peak_mps2": {
               "type": "number",
-              "description": "Peak acceleration magnitude, m/s^2.",
+              "description": "Peak linear acceleration magnitude with gravity removed, m/s^2.",
               "minimum": 0
             },
             "vibration_rms_mps2": {

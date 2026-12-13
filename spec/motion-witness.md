@@ -49,7 +49,7 @@ over the same `window`, aligned using `time_offset_s`.
 |---|---|---|---|
 | `summary` | Periodic record of what was measured (typically 1 Hz), with what was reported | `measured` | `info` |
 | `motion_mismatch` | Measured and reported motion disagree beyond the threshold | `measured`, `reported`, `disagreement` | `high` |
-| `motion_during_stop` | The TAU measured motion while a stop was active | `measured`, `reported`, `disagreement` | `critical` |
+| `motion_during_stop` | The TAU measured motion while a stop was active | `measured`, `reported`, `disagreement` | `high` |
 | `impact` | An acceleration spike above the impact threshold | `impact` | `medium` when `matched`, `high` when not |
 | `tau_decoupled` | The TAU's sensor no longer moves with the robot (removed, loose, or the TAU was taken off the chassis) | | `high` |
 

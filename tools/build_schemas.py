@@ -1304,8 +1304,14 @@ def witness_schema_fragment() -> dict[str, Any]:
                 "description": "What the TAU's IMU measured over the window.",
                 "properties": {
                     "yaw_rate_rps": f("Yaw rate, rad/s."),
-                    "accel_mean_mps2": f("Mean horizontal acceleration magnitude, m/s^2.", minimum=0),
-                    "accel_peak_mps2": f("Peak acceleration magnitude, m/s^2.", minimum=0),
+                    "accel_mean_mps2": f(
+                        "Mean linear acceleration magnitude with gravity removed, m/s^2.",
+                        minimum=0,
+                    ),
+                    "accel_peak_mps2": f(
+                        "Peak linear acceleration magnitude with gravity removed, m/s^2.",
+                        minimum=0,
+                    ),
                     "vibration_rms_mps2": f("RMS vibration, m/s^2.", minimum=0),
                     "stationary": b("True when the IMU saw no motion."),
                     "tilt_deg": f("Tilt from level, degrees."),
