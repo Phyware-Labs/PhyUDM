@@ -9,6 +9,31 @@ once it reaches `v0.1.0`.
 
 ## [Unreleased]
 
+## [0.0.9] — 2026-12-12
+
+### Added — motion witness
+
+- **`spec/motion-witness.md`** (also in `spec/udm-spec.md`): the
+  `security_motion_witness` event type and its `witness` block. The trusted
+  unit (TAU) on the robot measures motion with its own IMU, independent of
+  the robot's computer, and cross-checks it against what the robot reports:
+  the `kind` (`summary`, `motion_mismatch`, `motion_during_stop`, `impact`,
+  `tau_decoupled`), the `window`, the `sensor`, what was `measured` and what
+  was `reported` (`/odom`, `/cmd_vel`), the `disagreement` (metric, value,
+  threshold, duration), the `impact` (peak g, matched to a robot event) and
+  the TAU-to-robot clock offset. Recommended severities, and the limits: the
+  witness shows what physically happened, not which program commanded it.
+- **Schema v0.0.9** (`schemas/v0.0.9/`): the event type and the optional
+  `witness` block. v0.0.3 to v0.0.8 are unchanged.
+- **Fixtures:** 3 valid and 4 invalid motion-witness fixtures, plus a valid
+  `security_motion_witness` envelope (196 total). The conformance suite,
+  `make validate`, the `udm` CLI default and `udm-mcp` move to 0.0.9; the CLI
+  still embeds 0.0.3 to 0.0.8.
+
+### Changed
+
+- The Rust crates move from 0.0.8 to 0.0.9.
+
 ## [0.0.8] — 2026-12-08
 
 ### Added — inference records

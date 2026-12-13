@@ -1,0 +1,5 @@
+purpose: An impact carries the impact block.
+expected_result: invalid
+schema_path: event.schema.json
+target_field_path: witness.impact
+expected_failure_keyword: required
