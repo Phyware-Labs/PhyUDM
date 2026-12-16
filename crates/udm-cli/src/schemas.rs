@@ -12,11 +12,11 @@ use serde_json::Value;
 use crate::{CliError, CliResult};
 
 /// Default schema version when none is specified on the command line.
-pub const DEFAULT_VERSION: &str = "0.0.10";
+pub const DEFAULT_VERSION: &str = "0.0.11";
 
 /// All schema versions the CLI knows about.
 pub const KNOWN_VERSIONS: &[&str] = &[
-    "0.0.3", "0.0.4", "0.0.5", "0.0.6", "0.0.7", "0.0.8", "0.0.9", "0.0.10",
+    "0.0.3", "0.0.4", "0.0.5", "0.0.6", "0.0.7", "0.0.8", "0.0.9", "0.0.10", "0.0.11",
 ];
 
 /// Comma-separated list of [`KNOWN_VERSIONS`] (used in error messages).
@@ -100,6 +100,7 @@ const V007: Embedded = embed_version!("0.0.7", "v0.0.7");
 const V008: Embedded = embed_version!("0.0.8", "v0.0.8");
 const V009: Embedded = embed_version!("0.0.9", "v0.0.9");
 const V0010: Embedded = embed_version!("0.0.10", "v0.0.10");
+const V0011: Embedded = embed_version!("0.0.11", "v0.0.11");
 
 /// Bundle of every artifact for one schema version, materialised as
 /// `serde_json::Value` for further processing.
@@ -169,6 +170,7 @@ pub fn load_version(version: &str) -> CliResult<SchemaBundle> {
         "0.0.8" => Ok(load(&V008)),
         "0.0.9" => Ok(load(&V009)),
         "0.0.10" => Ok(load(&V0010)),
+        "0.0.11" => Ok(load(&V0011)),
         other => Err(CliError::UnknownSchemaVersion(other.to_owned())),
     }
 }
@@ -315,7 +317,31 @@ mod tests {
             .unwrap()
             .clone();
         assert!(!v009_kinds.contains(&"record_gap".into()));
-        assert_eq!(DEFAULT_VERSION, "0.0.10");
+    }
+
+    #[test]
+    fn v0011_adds_the_network_witness() {
+        let bundle = load_version("0.0.11").unwrap();
+        assert_eq!(bundle.version, "0.0.11");
+        let network = &bundle.event["properties"]["network"];
+        let kinds = network["properties"]["kind"]["enum"].as_array().unwrap();
+        for kind in [
+            "wifi_deauth",
+            "neighbor_changed",
+            "channel_degraded",
+            "link_down",
+        ] {
+            assert!(kinds.contains(&kind.into()), "{kind}");
+        }
+        let event_types = &bundle.envelope["properties"]["event_type"]["enum"];
+        assert!(event_types
+            .as_array()
+            .unwrap()
+            .contains(&"security_network_witness".into()));
+        // v0.0.10 stays as published.
+        let v0010 = load_version("0.0.10").unwrap();
+        assert!(v0010.event["properties"].get("network").is_none());
+        assert_eq!(DEFAULT_VERSION, "0.0.11");
     }
 
     #[test]

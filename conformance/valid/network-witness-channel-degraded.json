@@ -1,0 +1,24 @@
+{
+  "udm_version": "0.0.11",
+  "event_id": "01940000-0000-7000-8000-000000000942",
+  "event_type": "security_network_witness",
+  "source_id": "amr-001",
+  "source_type": "amr",
+  "captured_at": "2026-06-07T19:00:00Z",
+  "network": {
+    "kind": "channel_degraded",
+    "window": {
+      "start": "2026-12-15T10:00:00.000Z",
+      "end": "2026-12-15T10:00:05.000Z"
+    },
+    "channel": {
+      "source": "controller_record",
+      "expected_rate_hz": 100,
+      "rate_hz": 41.5,
+      "gap_max_ms": 880,
+      "jitter_p99_ms": 310,
+      "loss": 0.585
+    },
+    "threshold": 0.2
+  }
+}

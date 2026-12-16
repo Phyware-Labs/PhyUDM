@@ -9,6 +9,24 @@ once it reaches `v0.1.0`.
 
 ## [Unreleased]
 
+## [0.0.11] — 2026-12-15
+
+### Added — network witness
+
+- **`spec/network-witness.md`** (also in `spec/udm-spec.md`): the `security_network_witness` event type and its `network` block, the trusted unit's own record of the robot's networks:
+  - links down and up;
+  - Wi-Fi de-authentication and disassociation frames, with whether they were protected and whether the network requires protection, so forged frames are named;
+  - a pinned peer's IP claimed by another link-layer address (ARP poisoning);
+  - a channel's timing and completeness, measured by the trusted unit.
+
+  With recommended severities and limits.
+- **Schema v0.0.11** (`schemas/v0.0.11/`). v0.0.3 to v0.0.10 are unchanged.
+- **Fixtures:** 4 valid and 4 invalid network-witness fixtures, plus a valid `security_network_witness` envelope (213 total). The conformance suite, `make validate`, the `udm` CLI default and `udm-mcp` move to 0.0.11; the CLI still embeds 0.0.3 to 0.0.10.
+
+### Changed
+
+- The Rust crates move from 0.0.10 to 0.0.11.
+
 ## [0.0.10] — 2026-12-13
 
 ### Added — witness sources and stream integrity

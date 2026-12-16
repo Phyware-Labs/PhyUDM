@@ -8,6 +8,11 @@ spec text), see the root [`CHANGELOG.md`](../CHANGELOG.md).
 
 ### Unreleased
 
+### Version 0.0.11 (December 15, 2026)
+
+**Network witness:**
+- **Event type:** `security.network_witness`, with a `network` block: the trusted unit's own record of the robot's networks. The kind (`summary`, `link_down`, `link_up`, `wifi_deauth`, `neighbor_changed`, `channel_degraded`); the interface; link state; Wi-Fi management frames (frame, count, protected, reason code, whether the network requires protected frames); a pinned peer's expected and seen link-layer addresses; and a channel's rate, gaps, jitter and loss. See [Network Witness](./network-witness.md).
+
 ### Version 0.0.10 (December 13, 2026)
 
 **Witness sources:**

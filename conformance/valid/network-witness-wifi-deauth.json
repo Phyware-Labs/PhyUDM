@@ -1,0 +1,25 @@
+{
+  "udm_version": "0.0.11",
+  "event_id": "01940000-0000-7000-8000-000000000940",
+  "event_type": "security_network_witness",
+  "source_id": "amr-001",
+  "source_type": "amr",
+  "captured_at": "2026-06-07T19:00:00Z",
+  "network": {
+    "kind": "wifi_deauth",
+    "window": {
+      "start": "2026-12-15T10:00:00.000Z",
+      "end": "2026-12-15T10:00:05.000Z"
+    },
+    "interface": "wlan0",
+    "wifi": {
+      "frame": "deauth",
+      "count": 412,
+      "protected": false,
+      "reason_code": 7,
+      "bssid": "aa:bb:cc:dd:ee:01",
+      "pmf_required": true
+    },
+    "reason": "412 unprotected de-authentication frames on a network requiring protected frames: forged"
+  }
+}

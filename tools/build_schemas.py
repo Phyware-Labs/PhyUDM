@@ -31,7 +31,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-VERSION = "0.0.10"
+VERSION = "0.0.11"
 SCHEMA_HOST = "https://schemas.phyudm.org"
 BASE_ID = f"{SCHEMA_HOST}/v{VERSION}"
 DRAFT = "https://json-schema.org/draft/2020-12/schema"
@@ -60,6 +60,7 @@ ENUMS: dict[str, list[str]] = {
         "security_control_lease",
         "ai_inference",
         "security_motion_witness",
+        "security_network_witness",
         "error", "custom",
     ],
     "SourceType": [
@@ -1259,6 +1260,101 @@ WITNESS_KINDS = [
 ]
 
 
+NETWORK_KINDS = ["summary", "link_down", "link_up", "wifi_deauth", "neighbor_changed",
+                 "channel_degraded"]
+
+
+def network_schema_fragment() -> dict[str, Any]:
+    """Payload of security_network_witness events (spec/network-witness.md)."""
+    def when(kinds: list[str], required: list[str],
+             nested: dict[str, list[str]] | None = None) -> dict[str, Any]:
+        cond: dict[str, Any] = {"const": kinds[0]} if len(kinds) == 1 else {"enum": kinds}
+        then: dict[str, Any] = {"required": required}
+        if nested:
+            then["properties"] = {k: {"required": v} for k, v in nested.items()}
+        return {"if": {"properties": {"kind": cond}, "required": ["kind"]}, "then": then}
+
+    count = lambda d: i(d, minimum=0)  # noqa: E731
+    return {
+        "type": "object",
+        "description": (
+            "What the trusted unit (TAU) observed of the robot's networks, independently of the "
+            "robot's computer: its links, Wi-Fi management frames, the link-layer addresses of "
+            "its peers and the timing of the command channel; see spec/network-witness.md."
+        ),
+        "properties": {
+            "kind": {"type": "string", "enum": NETWORK_KINDS,
+                     "description": "What this network witness event records."},
+            "window": {
+                "type": "object",
+                "description": "The time span the observation covers.",
+                "properties": {"start": dt("Start of the window."), "end": dt("End of the window.")},
+                "required": ["start", "end"],
+                "additionalProperties": True,
+            },
+            "interface": s("The TAU's interface, e.g. 'eth0', 'wlan0'."),
+            "link": {
+                "type": "object",
+                "description": "The interface's link state.",
+                "properties": {
+                    "up": b("True when the link is up (carrier present)."),
+                    "down_s": f("How long the link was down.", minimum=0),
+                },
+                "additionalProperties": True,
+            },
+            "wifi": {
+                "type": "object",
+                "description": "Wi-Fi management frames the TAU received.",
+                "properties": {
+                    "frame": s("'deauth' or 'disassoc'."),
+                    "count": count("How many in the window."),
+                    "protected": b("True when the frames were protected (802.11w); unprotected "
+                                   "frames on a network requiring protection are forged."),
+                    "reason_code": i("IEEE 802.11 reason code of the last frame."),
+                    "bssid": s("The access point's address the frames claimed."),
+                    "pmf_required": b("Whether this network requires protected frames."),
+                },
+                "additionalProperties": True,
+            },
+            "peer": {
+                "type": "object",
+                "description": "A peer whose link-layer address the TAU pins.",
+                "properties": {
+                    "ip": s("The peer's IP address."),
+                    "expected_mac": s("The address enrolled for it."),
+                    "seen_mac": s("The address the network claimed for it."),
+                    "role": s("e.g. 'robot_computer'."),
+                },
+                "additionalProperties": True,
+            },
+            "channel": {
+                "type": "object",
+                "description": "Timing of a command or record channel, measured by the TAU.",
+                "properties": {
+                    "source": s("Which channel, e.g. 'controller_record', '/cmd_vel_leased'."),
+                    "expected_rate_hz": f("The rate it should run at.", exclusiveMinimum=0),
+                    "rate_hz": f("The rate observed.", minimum=0),
+                    "gap_max_ms": f("Longest gap between messages.", minimum=0),
+                    "jitter_p99_ms": f("99th percentile of the deviation from the period.",
+                                       minimum=0),
+                    "loss": f("Fraction of expected messages missing.", minimum=0, maximum=1),
+                },
+                "additionalProperties": True,
+            },
+            "threshold": f("The threshold crossed, in the field's units.", minimum=0),
+            "reason": s("Human-readable explanation."),
+        },
+        "required": ["kind", "window"],
+        "allOf": [
+            when(["link_down", "link_up"], ["interface", "link"]),
+            when(["wifi_deauth"], ["interface", "wifi"], {"wifi": ["frame", "count"]}),
+            when(["neighbor_changed"], ["peer"], {"peer": ["ip", "expected_mac", "seen_mac"]}),
+            when(["channel_degraded"], ["channel"], {"channel": ["source"]}),
+        ],
+        "additionalProperties": True,
+    }
+
+
 def witness_schema_fragment() -> dict[str, Any]:
     """Payload of security_motion_witness events (spec/motion-witness.md)."""
     def when(kinds: list[str], required: list[str],
@@ -1455,6 +1551,7 @@ def event_schema() -> dict[str, Any]:
             "control": control_schema_fragment(),
             "inference": inference_schema_fragment(),
             "witness": witness_schema_fragment(),
+            "network": network_schema_fragment(),
             "extensions": {
                 "type": "object",
                 "description": (
