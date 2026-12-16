@@ -24,7 +24,7 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 CONFORMANCE_DIR = REPO_ROOT / "conformance"
-SCHEMA_VERSION = "0.0.10"
+SCHEMA_VERSION = "0.0.11"
 
 EVENT_SCHEMA = "event.schema.json"
 DOMAIN_SCHEMA_TEMPLATE = "domains/{slug}.schema.json"
@@ -284,6 +284,7 @@ def emit_valid_minimal() -> int:
         "security_control_lease",
         "ai_inference",
         "security_motion_witness",
+        "security_network_witness",
     ]
     for et in event_types:
         count += 1
@@ -1036,6 +1037,76 @@ CONTROLLER_RECORD: dict[str, Any] = {
 RECORD_WINDOW = _window("2026-12-13T10:00:04.000Z", "2026-12-13T10:00:05.000Z")
 
 
+# Network witness (spec/network-witness.md, v0.0.11).
+NET_WINDOW = _window("2026-12-15T10:00:00.000Z", "2026-12-15T10:00:05.000Z")
+
+
+def _network_event(n: int, network: dict[str, Any]) -> dict[str, Any]:
+    out = _bump_event_id(BASE_ENVELOPE, n)
+    out["event_type"] = "security_network_witness"
+    out["network"] = network
+    return out
+
+
+def emit_valid_network_witness() -> int:
+    folder = CONFORMANCE_DIR / "valid"
+    cases = [
+        ("network-witness-wifi-deauth", _network_event(940, {
+            "kind": "wifi_deauth", "window": NET_WINDOW, "interface": "wlan0",
+            "wifi": {"frame": "deauth", "count": 412, "protected": False, "reason_code": 7,
+                     "bssid": "aa:bb:cc:dd:ee:01", "pmf_required": True},
+            "reason": "412 unprotected de-authentication frames on a network requiring "
+                      "protected frames: forged",
+        }), "A de-authentication flood the TAU saw on the robot network."),
+        ("network-witness-neighbor-changed", _network_event(941, {
+            "kind": "neighbor_changed", "window": NET_WINDOW, "interface": "eth0",
+            "peer": {"ip": "192.168.185.20", "expected_mac": "dc:a6:32:00:00:01",
+                     "seen_mac": "02:42:ac:11:00:99", "role": "robot_computer"},
+        }), "Another address claimed the robot computer's IP on the control link."),
+        ("network-witness-channel-degraded", _network_event(942, {
+            "kind": "channel_degraded", "window": NET_WINDOW,
+            "channel": {"source": "controller_record", "expected_rate_hz": 100, "rate_hz": 41.5,
+                        "gap_max_ms": 880, "jitter_p99_ms": 310, "loss": 0.585},
+            "threshold": 0.2,
+        }), "The controller record arrived late and incomplete."),
+        ("network-witness-link-down", _network_event(943, {
+            "kind": "link_down", "window": NET_WINDOW, "interface": "eth0",
+            "link": {"up": False, "down_s": 5.0},
+        }), "The control link lost its carrier."),
+    ]
+    for name, payload, purpose in cases:
+        _write_pair(folder, name, payload, {
+            "purpose": purpose, "expected_result": "valid", "schema_path": EVENT_SCHEMA})
+    return len(cases)
+
+
+def emit_invalid_network_witness() -> int:
+    folder = CONFORMANCE_DIR / "invalid"
+    cases = [
+        ("network-witness-unknown-kind",
+         _network_event(950, {"kind": "jammed", "window": NET_WINDOW}),
+         "Kinds come from a fixed list.", "network.kind", "enum"),
+        ("network-witness-deauth-without-count",
+         _network_event(951, {"kind": "wifi_deauth", "window": NET_WINDOW, "interface": "wlan0",
+                              "wifi": {"frame": "deauth"}}),
+         "A de-authentication record says how many frames.", "network.wifi.count", "required"),
+        ("network-witness-neighbor-without-seen-mac",
+         _network_event(952, {"kind": "neighbor_changed", "window": NET_WINDOW,
+                              "peer": {"ip": "192.168.185.20",
+                                       "expected_mac": "dc:a6:32:00:00:01"}}),
+         "A neighbour change names the address seen.", "network.peer.seen_mac", "required"),
+        ("network-witness-loss-over-one",
+         _network_event(953, {"kind": "channel_degraded", "window": NET_WINDOW,
+                              "channel": {"source": "controller_record", "loss": 1.5}}),
+         "Loss is a fraction.", "network.channel.loss", "maximum"),
+    ]
+    for name, payload, purpose, target, keyword in cases:
+        _write_pair(folder, name, payload, {
+            "purpose": purpose, "expected_result": "invalid", "schema_path": EVENT_SCHEMA,
+            "target_field_path": target, "expected_failure_keyword": keyword})
+    return len(cases)
+
+
 def emit_valid_witness_sources() -> int:
     folder = CONFORMANCE_DIR / "valid"
     cases = [
@@ -1691,6 +1762,7 @@ def main() -> None:
         "valid_inference_records": emit_valid_inference_records(),
         "valid_motion_witness": emit_valid_motion_witness(),
         "valid_witness_sources": emit_valid_witness_sources(),
+        "valid_network_witness": emit_valid_network_witness(),
         "invalid_envelope": emit_invalid_envelope(),
         "invalid_domain": emit_invalid_domain(),
         "invalid_provenance": emit_invalid_provenance(),
@@ -1700,6 +1772,7 @@ def main() -> None:
         "invalid_inference_records": emit_invalid_inference_records(),
         "invalid_motion_witness": emit_invalid_motion_witness(),
         "invalid_witness_sources": emit_invalid_witness_sources(),
+        "invalid_network_witness": emit_invalid_network_witness(),
         "edge": emit_edge(),
         "legacy": emit_legacy(),
     }

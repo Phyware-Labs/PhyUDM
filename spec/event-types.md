@@ -42,6 +42,7 @@
 | `security.ros_graph_changed` | ROS 2 computation graph departed from its signed baseline; see [ROS 2 Graph Integrity Events](./ros-graph.md) |
 | `security.control_lease` | An agent was granted, denied or lost control of the robot; see [Control Leases](./control-leases.md) |
 | `security.motion_witness` | The trusted unit cross-checked what the robot reported against a witness source the robot's computer does not control (its own IMU, a controller record, a fieldbus tap), or a source's stream failed; see [Motion Witness](./motion-witness.md) |
+| `security.network_witness` | The trusted unit's own record of the robot's networks: links down and up, Wi-Fi de-authentication frames, a pinned peer's address claimed by another, a channel's timing degraded; see [Network Witness](./network-witness.md) |
 | `system.error` | System error occurred |
 | `interaction.gesture_detected` | Human gesture recognized |
 | `interaction.voice_command` | Voice command received |

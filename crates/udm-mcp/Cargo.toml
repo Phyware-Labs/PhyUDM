@@ -16,9 +16,9 @@ name = "udm-mcp"
 path = "src/main.rs"
 
 [dependencies]
-udm-eventstore = { path = "../udm-eventstore", version = "0.0.10" }
-udm-eventstore-memory = { path = "../udm-eventstore-memory", version = "0.0.10" }
-udm-eventstore-phycloud = { path = "../udm-eventstore-phycloud", version = "0.0.10" }
+udm-eventstore = { path = "../udm-eventstore", version = "0.0.11" }
+udm-eventstore-memory = { path = "../udm-eventstore-memory", version = "0.0.11" }
+udm-eventstore-phycloud = { path = "../udm-eventstore-phycloud", version = "0.0.11" }
 
 boon = { workspace = true }
 chrono = { workspace = true }
