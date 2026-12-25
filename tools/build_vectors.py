@@ -65,6 +65,19 @@ def hmac_hex(key: str, payload: str) -> str:
     return hmac.new(key.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
+def odd_powers_of_two() -> list[float]:
+    """The powers of two whose shortest digits are not what correct rounding to
+    that many digits gives: floats lie closer together below a power of two.
+    2^-24 is one, and a real IMU reports it (float32 noise)."""
+    out = []
+    for k in range(-1074, 1024):
+        x = 2.0**k
+        digits = repr(x).split("e")[0].replace(".", "").strip("0")
+        if float(f"{x:.{len(digits) - 1}e}") != x:
+            out.append(x)
+    return out
+
+
 SIGNING_VECTORS: list[dict[str, Any]] = [
     {
         "name": "minimal_envelope",
@@ -175,6 +188,18 @@ SIGNING_VECTORS: list[dict[str, Any]] = [
             "source_type": "amr",
             "captured_at": "2026-10-27T10:00:00Z",
             "provenance": {"signature": "abc"},
+        },
+    },
+    {
+        "name": "odd_powers_of_two",
+        "key": "udm-test-key",
+        "event": {
+            "event_id": "0192f8a0-0000-7000-8000-000000000008",
+            "event_type": "telemetry_periodic",
+            "source_id": "robot-008",
+            "source_type": "amr",
+            "captured_at": "2026-10-27T10:00:00Z",
+            "extensions": {"values": odd_powers_of_two()},
         },
     },
 ]
