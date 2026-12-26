@@ -38,6 +38,21 @@ pub fn content_hash(event: &Value) -> String {
     hex::encode(&Sha256::digest(chain_canonical_json(event).as_bytes()))
 }
 
+/// Whether `stored` is the content hash of `event`.
+///
+/// Up to 0.0.11 this crate wrote 46 of the powers of two (2^-24, for one,
+/// which sensors do report) with 17 digits instead of the shortest 16. A hash
+/// made that way is accepted: both spellings are the same number, so no two
+/// different events share one.
+pub fn content_hash_matches(event: &Value, stored: &str) -> bool {
+    if content_hash(event) == stored {
+        return true;
+    }
+    let mut old = String::new();
+    write_value(&mut old, event, Floats::ChainUntil0011);
+    hex::encode(&Sha256::digest(old.as_bytes())) == stored
+}
+
 /// The text a producer's event signature is computed over: the event with
 /// every `null` object member (at any depth) and `provenance.signature`
 /// removed, and `provenance` itself removed if that empties it.
@@ -84,6 +99,8 @@ enum Floats {
     /// The receiver hash-chain form: as Python, but decimal from exponent
     /// -5 and exponents unpadded.
     Chain,
+    /// [`Floats::Chain`] as written up to 0.0.11.
+    ChainUntil0011,
 }
 
 fn write_value(out: &mut String, v: &Value, floats: Floats) {
@@ -95,6 +112,7 @@ fn write_value(out: &mut String, v: &Value, floats: Floats) {
             Some(f) if n.is_f64() => out.push_str(&match floats {
                 Floats::Python => python_float_repr(f),
                 Floats::Chain => chain_float_repr(f),
+                Floats::ChainUntil0011 => float_repr(&rounded_digits(f), f, -5, 1),
             }),
             _ => out.push_str(&n.to_string()),
         },
@@ -159,31 +177,55 @@ fn write_string(out: &mut String, s: &str) {
 /// notation for decimal exponents -4 to 15, otherwise `d.ddde±XX` with at
 /// least two exponent digits.
 fn python_float_repr(f: f64) -> String {
-    float_repr(f, -4, 2)
+    float_repr(&shortest_digits(f), f, -4, 2)
 }
 
 /// Format a finite `f64` in the hash-chain form: decimal notation for
 /// decimal exponents -5 to 15, otherwise `d.ddde±X` without padding.
 fn chain_float_repr(f: f64) -> String {
-    float_repr(f, -5, 1)
+    float_repr(&shortest_digits(f), f, -5, 1)
 }
 
-/// Shortest round-trip digits of `f` (ties to even, as Python), written in
+/// The shortest digits that read back as `|f|`, as `d.ddde±X`; of two equally
+/// near ones the even one, as Python's `repr`.
+///
+/// Rust's `{:e}` is shortest too, but takes the upper one of a tie (e.g.
+/// float32 values widened to f64: 0.0215625762939453125 is
+/// `0.021562576293945312` in Python). The even one is what correct rounding to
+/// as many digits gives, except below a power of two, where floats lie closer
+/// together: there it may not read back, and only the upper one does (2^-24 is
+/// `5.960464477539063e-08`).
+fn shortest_digits(f: f64) -> String {
+    let shortest = format!("{:e}", f.abs());
+    let mantissa = shortest
+        .split_once('e')
+        .map_or(shortest.as_str(), |(m, _)| m);
+    let decimals = mantissa.split_once('.').map_or(0, |(_, d)| d.len());
+    let even = format!("{:.*e}", decimals, f.abs());
+    if even.parse::<f64>().ok() == Some(f.abs()) {
+        even
+    } else {
+        shortest
+    }
+}
+
+/// The first correctly rounded precision that reads back: one digit too many
+/// for 46 powers of two. Only for hashes made that way.
+fn rounded_digits(f: f64) -> String {
+    (0..17)
+        .map(|p| format!("{:.*e}", p, f.abs()))
+        .find(|s| s.parse::<f64>().ok() == Some(f.abs()))
+        .unwrap_or_else(|| format!("{:.16e}", f.abs()))
+}
+
+/// `sci`, the digits of `f`, written in
 /// decimal notation when `min_exp <= exp < 16` and in scientific notation
 /// with at least `exp_width` exponent digits otherwise.
-fn float_repr(f: f64, min_exp: i32, exp_width: usize) -> String {
+fn float_repr(sci: &str, f: f64, min_exp: i32, exp_width: usize) -> String {
     if f == 0.0 {
         return if f.is_sign_negative() { "-0.0" } else { "0.0" }.to_string();
     }
-    // The first correctly rounded precision that round-trips. Rust's `{:e}`
-    // is also shortest, but breaks exact ties upward where Python rounds
-    // half to even (e.g. float32 values widened to f64:
-    // 0.0215625762939453125 is `0.021562576293945312` in Python).
-    let sci = (0..17)
-        .map(|p| format!("{:.*e}", p, f.abs()))
-        .find(|s| s.parse::<f64>().ok() == Some(f.abs()))
-        .unwrap_or_else(|| format!("{:.16e}", f.abs()));
-    let (mantissa, exp) = sci.split_once('e').unwrap_or((sci.as_str(), "0"));
+    let (mantissa, exp) = sci.split_once('e').unwrap_or((sci, "0"));
     let exp: i32 = exp.parse().unwrap_or(0);
     let digits: String = mantissa.chars().filter(char::is_ascii_digit).collect();
 
@@ -234,6 +276,7 @@ mod tests {
             (0.87, "0.87"),
             (100.0, "100.0"),
             (-0.021_562_576_293_945_312, "-0.021562576293945312"),
+            (2f64.powi(-24), "5.960464477539063e-08"),
             (1e-05, "1e-05"),
             (1e15, "1000000000000000.0"),
             (1e16, "1e+16"),
@@ -259,6 +302,20 @@ mod tests {
         ] {
             assert_eq!(chain_float_repr(f), expected);
         }
+    }
+
+    #[test]
+    fn hashes_of_0_0_11_are_still_accepted() {
+        let event = json!({"z": 2f64.powi(-24), "x": 0.1});
+        let of = |s: &str| hex::encode(&Sha256::digest(s.as_bytes()));
+        let now = r#"{"x":0.1,"z":5.960464477539063e-8}"#;
+        assert_eq!(chain_canonical_json(&event), now);
+        assert!(content_hash_matches(&event, &of(now)));
+        let then = r#"{"x":0.1,"z":5.9604644775390625e-8}"#;
+        assert!(content_hash_matches(&event, &of(then)));
+        let other = json!({"z": 2f64.powi(-23), "x": 0.1});
+        assert!(!content_hash_matches(&other, &of(now)));
+        assert!(!content_hash_matches(&other, &of(then)));
     }
 
     #[test]

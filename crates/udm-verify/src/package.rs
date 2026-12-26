@@ -21,7 +21,7 @@ use serde::Serialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 
-use crate::canonical::{canonical_json, content_hash};
+use crate::canonical::{canonical_json, content_hash_matches};
 use crate::event::{SignatureStatus, Verifier};
 use crate::hex::{self, Hash};
 use crate::keys::{Es256Key, KeyEntry, KeyMaterial, Keyring, ES256};
@@ -700,7 +700,7 @@ fn check_records(
         }
 
         // Content hash of the stored event.
-        if content_hash(event) == stored_hash {
+        if content_hash_matches(event, &stored_hash) {
             report.content_hashes_matched += 1;
         } else {
             findings.at(

@@ -9,6 +9,16 @@ once it reaches `v0.1.0`.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`udm-verify` refused genuine signatures over 46 numbers.** All are powers
+  of two whose shortest digits are not what correct rounding to that many
+  digits gives, 2^-24 (`5.960464477539063e-08`) among them, which 32-bit
+  sensors do report. The crate wrote them with one digit too many, so its
+  signing payload was not the signer's. The spec is unchanged; new conformance
+  vector `odd_powers_of_two`. Content hashes made by earlier versions are still
+  accepted: both spellings are the same number.
+
 ## [0.0.11] — 2026-12-15
 
 ### Added — network witness
