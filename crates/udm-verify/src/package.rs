@@ -754,6 +754,17 @@ fn check_records(
             None
         };
         let Some(received) = r.get("received") else {
+            // The signed manifest says there was one: somebody took it out,
+            // and with it the proof that the producer signed this event.
+            if entry.is_some_and(|e| s(e, "received_hash").is_some()) {
+                findings.at(
+                    Error,
+                    "received_event_missing",
+                    "the manifest lists an as-received event, and the package has none",
+                    id,
+                    line,
+                );
+            }
             // An event the receiver recorded as unsigned has no signature
             // to re-check; any other needs its as-received copy.
             if matches!(claimed.as_deref(), Some("unsigned" | "missing_signature")) {
