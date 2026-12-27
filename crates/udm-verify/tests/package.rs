@@ -242,6 +242,18 @@ fn scenarios() -> Vec<(&'static str, String, bool, Verdict, Vec<&'static str>)> 
         vec!["received_hash_mismatch", "signature_status_differs"],
     ));
 
+    // The as-received copy was removed: what is left says only that the
+    // receiver saw a valid signature.
+    let mut b = build(&received, &device_pem, &device_id, &CLAIMS);
+    b.records[1].as_object_mut().unwrap().remove("received");
+    out.push((
+        "received_event_removed",
+        text(&b),
+        true,
+        Verdict::Failed,
+        vec!["received_event_missing"],
+    ));
+
     // An event was removed from the package but not the manifest.
     let mut b = build(&received, &device_pem, &device_id, &CLAIMS);
     b.records.remove(3);

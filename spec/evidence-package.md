@@ -150,7 +150,10 @@ A verifier:
    repeated) and checks records are in ascending `sequence_number`;
 4. recomputes every record's `content_hash`, and checks `previous_hash`
    wherever consecutive records have consecutive sequence numbers;
-5. for each record with `received`: checks `received_hash`, that its
+5. for each record whose `events` entry has a `received_hash`, requires
+   `received`: without it, somebody removed the proof that the producer
+   signed the event, and the package fails;
+   for each record with `received`: checks `received_hash`, that its
    `event_id`, `source_id` and `event_type` match the stored event, and the
    producer signature (single or batch), then compares the result with the
    receiver's `signature_status`. A receiver claiming `verified` for an

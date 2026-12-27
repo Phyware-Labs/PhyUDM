@@ -11,6 +11,12 @@ once it reaches `v0.1.0`.
 
 ### Fixed
 
+- **`udm-verify` accepted evidence packages without their as-received events.**
+  The signed manifest lists the hash of each, but a package from which they had
+  been removed was still `verified`, with a warning. Its content was intact; the
+  producer's signatures could not be checked any more. It is `failed` now, with
+  the error `received_event_missing`; new conformance vector
+  `received_event_removed`.
 - **`udm-verify` refused genuine signatures over 46 numbers.** All are powers
   of two whose shortest digits are not what correct rounding to that many
   digits gives, 2^-24 (`5.960464477539063e-08`) among them, which 32-bit
